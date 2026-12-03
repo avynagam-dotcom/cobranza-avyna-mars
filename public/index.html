@@ -187,6 +187,15 @@
     .buscar input { width: 100%; height: 48px; border-radius: 999px; border: 1px solid var(--linea-2); background: var(--panel); padding: 0 48px; color: var(--crema); outline: none; transition: border-color .2s; font-size: 16px; }
     .buscar input::placeholder { color: var(--texto-3); }
     .buscar input:focus { border-color: var(--oro); }
+    /* Filo azul claro que recorre el contorno del buscador (Netie, 3-dic-2026) */
+    @property --giro { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+    .buscar input { border-color: rgba(127, 178, 255, .35); }
+    .buscar::before { content: ""; position: absolute; inset: 0; border-radius: 999px; padding: 2px; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 4px rgba(127, 178, 255, .7));
+      background: conic-gradient(from var(--giro), transparent 0 55%, rgba(127, 178, 255, .6) 72%, #D6ECFF 84%, #7FB2FF 90%, transparent 97%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+      animation: giroFilo 3.6s linear infinite; }
+    .buscar:focus-within::before { opacity: 0; }
+    @keyframes giroFilo { to { --giro: 360deg; } }
     .limpiar { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--panel-2); color: var(--texto-2); display: none; place-items: center; }
     .limpiar.show { display: grid; }
     .btn { height: 48px; border: 0; border-radius: 999px; background: var(--oro); color: #0B1535; font-weight: 700; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s var(--ease), background .2s; white-space: nowrap; }
@@ -473,7 +482,7 @@
         <div class="buscar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <label class="sr" for="search">Buscar cliente o nota (histórico)</label>
-          <input id="search" type="search" placeholder="Buscar cliente o nota (histórico)..." autocomplete="off">
+          <input id="search" type="search" placeholder="Buscar cliente" autocomplete="off">
           <button class="limpiar" id="clearSearch" title="Borrar búsqueda" aria-label="Borrar búsqueda"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
         <button class="btn" id="pickBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>Subir nota PDF</button>
