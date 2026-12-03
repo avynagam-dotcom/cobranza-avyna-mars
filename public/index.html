@@ -456,10 +456,9 @@
         <section class="t a-oro" aria-label="Cobrado de pedidos entregados">
           <div class="dorada">
             <div class="arr"><span>Hoy</span><svg viewBox="0 0 427.5 37.5" aria-hidden="true"><use href="#logoAvyna" /></svg></div>
-            <p class="q">Cobrado de pedidos entregados que aún deben</p>
+            <p class="q">Cobrado de pedidos entregados</p>
             <p class="n"><b id="dPct" style="font-weight:inherit">0</b><span>%</span></p>
             <div class="ab"><span>Cobrado <b id="dCob">$0</b></span><span>Entregado <b id="dEnt">$0</b></span></div>
-            <p class="nota-d" id="dNotaOro">—</p>
           </div>
         </section>
 
@@ -491,11 +490,10 @@
         </section>
 
         <section class="t a-lista">
-          <div class="enc"><div><h2>Quién tiene saldo</h2><p class="sub" id="listaSub">—</p></div>
-            <button type="button" class="redondo" data-vista="pendientes" aria-label="Abrir Quién debe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9" /></svg></button></div>
-          <div class="scroll-l" tabindex="0" aria-label="Lista de saldos">
+          <div class="enc"><div><h2>Pedidos sin entregar hace más de 10 días</h2><p class="sub" id="listaSub">—</p></div></div>
+          <div class="scroll-l" tabindex="0" aria-label="Pedidos sin entregar hace más de 10 días">
             <table>
-              <thead><tr><th>Cliente</th><th>Nota</th><th>Vence</th><th>Estado</th><th class="m">Saldo</th></tr></thead>
+              <thead><tr><th>Cliente</th><th>Nota</th><th>Se pidió</th><th>Espera</th><th class="m">Total</th></tr></thead>
               <tbody id="filas"></tbody>
             </table>
           </div>
@@ -506,7 +504,8 @@
             <div><h2>Pedidos que todavía deben</h2><p class="sub">Vencido hace 30 días o menos</p></div></div>
           <div class="grande"><b id="dUrg">$0</b><span class="chip rojo" id="dUrgChip" hidden>Vencido</span></div>
           <p class="exp">Ya debía estar pagado: no llegó el primer 50% al entregar o el segundo 50% venció hace poco.</p>
-          <div class="dato"><span>Cobranza histórica, desde el inicio<br><small class="exp" id="dAbSub">—</small></span><b id="dAbPct">—</b></div>
+          <div class="dato"><span>Utilidad cobrada en <span id="dUtilAnioTxt">—</span><br><small class="exp">Acumulada de enero a hoy, de lo que ya entró</small></span><b id="dUtilAnio">—</b></div>
+          <div id="dUtilAnios"></div>
           <div class="dato"><span>Vencido hace más de 30 días<br><small class="exp">Se cobra en abonos pequeños: son las clientas que más batallan para pagar</small></span><b id="dVieja">$0</b></div>
           <div class="anidada">
             <h3>Costos</h3>
@@ -1176,6 +1175,39 @@
       return { c: "e", t: "En plazo" };
     }
 
+    // Utilidad cobrada por año: lo cobrado de pedidos entregados en cada año,
+    // con el mismo margen que la utilidad cobrada total (los años suman ese total).
+    function utilidadPorAnio(utilCobrada) {
+      const pagos = pagosEntregados();
+      const total = pagos.reduce((a, p) => a + p.monto, 0);
+      const f = total > 0 ? utilCobrada / total : 0;
+      const m = new Map();
+      pagos.forEach(p => { const a = p.fecha.getFullYear(); m.set(a, (m.get(a) || 0) + p.monto * f); });
+      return m;
+    }
+
+    // Pedidos que se pidieron (se subió su nota) hace más de 10 días y no se han entregado
+    function sinEntregarViejos(all) {
+      const hoy = new Date();
+      return all.filter(n => !n.deliveredAt && n.uploadedAt && (n.tipo === "pedido" || !n.tipo))
+        .map(n => ({ n, dias: diasEntre(new Date(n.uploadedAt), hoy) }))
+        .filter(x => x.dias > 10).sort((a, b) => b.dias - a.dias);
+    }
+    function pintaLista(all) {
+      const lista = sinEntregarViejos(all);
+      const tot = lista.reduce((a, x) => a + (Number(x.n.total) || 0), 0);
+      $("listaSub").textContent = lista.length
+        ? `${lista.length} pedido${lista.length === 1 ? "" : "s"} por ${money(tot)}, del que más espera al que menos`
+        : "Todos los pedidos de más de 10 días ya se entregaron";
+      $("filas").innerHTML = lista.length ? lista.map((x, i) => {
+        const n = x.n, nombre = String(n.cliente || n.originalName || n.filename || "—");
+        const partes = nombre.split("·").map(t => t.trim());
+        const nota = n.originalName || n.filename || "";
+        const pidio = new Date(n.uploadedAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" }).replace(/\./g, "");
+        return `<tr><td><span class="qui"><span class="av" style="background:${PALETA[i % PALETA.length]}" aria-hidden="true">${escapeHtml(iniciales(nombre))}</span><span><b>${escapeHtml(partes[0])}</b><small>${escapeHtml(partes[1] || "Nota " + nota)}</small></span></span></td><td class="nota-c">${escapeHtml(nota)}</td><td class="ven">${escapeHtml(pidio)}</td><td class="e"><span class="est v">${x.dias} días</span></td><td class="m">${money(Number(n.total) || 0)}</td></tr>`;
+      }).join("") : `<tr><td colspan="5" class="vacio">Ningún pedido lleva más de 10 días sin entregar.</td></tr>`;
+    }
+
     // Barra vencido / por vencer / en plazo del saldo de pedidos entregados
     function pintaPila(notas, elPila, elLey) {
       const por = { v: 0, p: 0, e: 0 };
@@ -1194,14 +1226,11 @@
       $("corte").textContent = "Corte al " + hoy.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "");
       if (!k) return;
 
-      const nAbO = k.notasAbiertasCount || 0;
       $("dPct").textContent = ((k.pctCobranzaAbierta ?? 1) * 100).toFixed(1).replace(/\.0$/, "");
       $("dCob").textContent = money(k.totalCobradoAbierto || 0);
       $("dEnt").textContent = money(k.totalCobrableAbierto || 0);
-      $("dNotaOro").textContent = nAbO > 0 ? `Son ${nAbO} pedidos entregados que todavía tienen saldo` : "Ningún pedido entregado tiene saldo";
 
       // Por cobrar con barra vencido / por vencer / en plazo
-      const con = notas.filter(n => n.deliveredAt && (n.tipo === "pedido" || !n.tipo) && typeof n.saldo === "number" && n.saldo > 0);
       const por = pintaPila(notas, $("dPila"), $("dLey"));
       $("dPor").textContent = money(k.totalSaldo || 0);
       const chip = $("dVencChip");
@@ -1219,25 +1248,21 @@
       $("dUtilPie").textContent = `${tu ? Math.round(100 * uc / tu) : 0}% de tu margen ya entró · Tu margen pendiente ${money(up)}`;
       pintaCurva(uc);
 
-      // Quién tiene saldo (por fecha de vencimiento)
-      const lista = con.slice().sort((a, b) => (a.dueAt ? new Date(a.dueAt).getTime() : Infinity) - (b.dueAt ? new Date(b.dueAt).getTime() : Infinity));
-      $("listaSub").textContent = `${lista.length} nota${lista.length === 1 ? "" : "s"} con pedido entregado y saldo, por fecha de vencimiento`;
-      $("filas").innerHTML = lista.length ? lista.map((n, i) => {
-        const nombre = String(n.cliente || n.originalName || n.filename || "—");
-        const partes = nombre.split("·").map(s => s.trim());
-        const nota = n.originalName || n.filename || "";
-        const e = estadoSaldo(n);
-        const ven = n.dueAt ? new Date(n.dueAt).toLocaleDateString("es-MX", { day: "numeric", month: "short" }).replace(/\./g, "") : "—";
-        return `<tr><td><span class="qui"><span class="av" style="background:${PALETA[i % PALETA.length]}" aria-hidden="true">${escapeHtml(iniciales(nombre))}</span><span><b>${escapeHtml(partes[0])}</b><small>${escapeHtml(partes[1] || "Nota " + nota)}</small></span></span></td><td class="nota-c">${escapeHtml(nota)}</td><td class="ven">${escapeHtml(ven)}</td><td class="e"><span class="est ${e.c}">${escapeHtml(e.t)}</span></td><td class="m">${money(n.saldo)}</td></tr>`;
-      }).join("") : `<tr><td colspan="5" class="vacio">Nadie tiene saldo pendiente.</td></tr>`;
+      // Pedidos sin entregar hace más de 10 días, con el nombre de la clienta (Netie, 3-dic-2026)
+      pintaLista(notas);
 
       // Pedidos que todavía deben + Costos
       const urg = k.montoDebidoUrgente || 0;
       $("dUrg").textContent = money(urg);
       $("dUrg").classList.toggle("rojo", urg > 0);
       $("dUrgChip").hidden = !(urg > 0);
-      $("dAbPct").textContent = ((k.pctCobranza || 0) * 100).toFixed(1).replace(/\.0$/, "") + "%";
-      $("dAbSub").textContent = `Todos los pedidos entregados: cobrado ${money(k.totalCobrado || 0)} de ${money(k.totalCobrable || 0)}`;
+      // Utilidad cobrada por año en lugar de la cobranza histórica (Netie, 3-dic-2026)
+      const ua = utilidadPorAnio(uc);
+      const anioHoy = hoy.getFullYear();
+      $("dUtilAnio").textContent = money(ua.get(anioHoy) || 0);
+      $("dUtilAnioTxt").textContent = anioHoy + ", hasta hoy";
+      $("dUtilAnios").innerHTML = [...ua.keys()].filter(a => a !== anioHoy).sort((a, b) => b - a)
+        .map(a => `<div class="dato"><span>Utilidad cobrada en ${a}</span><b>${money(ua.get(a))}</b></div>`).join("");
       $("dVieja").textContent = money(k.montoCarteraVieja || 0);
       $("dCom").textContent = money(k.totalComisiones || 0);
       $("dBon").textContent = money(k.gastoBonificaciones || 0);
