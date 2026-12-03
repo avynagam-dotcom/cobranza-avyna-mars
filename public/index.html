@@ -244,7 +244,17 @@
     .vacio { padding: 40px; text-align: center; color: var(--texto-3); }
     .foot { margin-top: 12px; color: var(--texto-3); font-size: 14px; padding-bottom: 40px; }
     .tarjetas { display: none; }
-    .nota { background: var(--panel); border: 1px solid var(--linea); border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
+    .nota { background: var(--panel); border: 1px solid var(--linea); border-radius: 18px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+    .mas { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--linea-2); background: none; color: var(--texto-2); display: grid; place-items: center; flex: none; transition: border-color .2s, color .2s; }
+    .mas:hover { border-color: var(--oro); color: var(--oro); }
+    /* Nota liquidada compacta (portado del tablero de Netie, 3-dic-2026) */
+    .nota.liq { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+    .nota.liq .quien { flex: 1; min-width: 0; align-items: center; }
+    .nota.liq .quien > div { min-width: 0; }
+    .nota.liq .cli { flex-wrap: nowrap; }
+    .nota.liq .cli, .nota.liq .folio { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .nota.liq .pill-est { padding: 4px 10px; flex: none; }
+    .nota.liq .mas { width: 44px; height: 44px; }
     .nota .fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .nota .monto { text-align: right; }
     .nota .monto .cifra { font-size: 22px; }
@@ -584,6 +594,23 @@
     </div>
   </div>
 
+  <!-- Modal: Reabrir nota liquidada -->
+  <div id="overlayReab" class="overlay" role="dialog" aria-modal="true" aria-labelledby="reabT">
+    <div class="modal">
+      <h3 id="reabT">Reabrir nota liquidada</h3>
+      <div class="muted" id="reabClient"></div>
+      <label for="reabRazon">¿Por qué se reabre?</label>
+      <textarea id="reabRazon" maxlength="300" placeholder="Ej. Se registró un pago duplicado / La clienta pagó de más"></textarea>
+      <div class="fieldHint"><span>Mínimo 10 caracteres. Queda guardado con el movimiento.</span></div>
+      <div class="fieldErr" id="reabErr" role="alert"></div>
+      <div class="row">
+        <button id="cancelReab" class="btn2" type="button">Cancelar</button>
+        <button id="reabDel" class="btn2" type="button">Borrar nota</button>
+        <button id="reabPay" class="btn3" type="button">Registrar pago o ajuste</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Entregado -->
   <div id="overlayEnt" class="overlay" role="dialog" aria-modal="true" aria-labelledby="entT">
     <div class="modal">
@@ -903,10 +930,14 @@
       const hint = due
         ? `<div class="vence ${(n.statusCredito || "") === "VENCIDO" ? "mal" : ""}">${(n.statusCredito || "") === "VENCIDO" ? "Venció" : "Vence"}: ${escapeHtml(due)}</div>`
         : (clickable ? `<div class="vence">${st.pre ? "Pre-entrega · " : ""}Toca para marcar entregado</div>` : "");
+      // Nota liquidada: para pagar o borrar hay que reabrirla con justificación (Netie, 3-dic-2026)
+      const liq = (n.statusCredito || "").toUpperCase() === "LIQUIDADO";
+      const masBtn = `<button type="button" class="mas" data-reabrir="${n.id}" aria-label="Más opciones de la nota de ${escapeHtml(n.cliente || "")}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
       const acc = readonly
         ? `<div class="folio">${n.deletedAt ? new Date(n.deletedAt).toLocaleString("es-MX") : ""}${n.deletedBy ? `<br>Borró ${escapeHtml(n.deletedBy)}${n.deleteReason ? ": " + escapeHtml(n.deleteReason) : ""}` : ""}</div>`
+        : liq ? `<div class="acc">${masBtn}</div>`
         : `<div class="acc"><button type="button" class="pagar" data-pay="${n.id}">Registrar pago</button><button type="button" class="borrar" data-del="${n.id}" aria-label="Eliminar nota de ${escapeHtml(n.cliente || "")}">${xIcon}</button></div>`;
-      return { saldoH, estadoBtn, hint, acc };
+      return { saldoH, estadoBtn, hint, acc, liq, masBtn };
     }
 
     function render(list, opts) {
@@ -933,6 +964,7 @@
 
       tarjetas.innerHTML = list.map(n => {
         const c = celdas(n, readonly);
+        if (c.liq && !readonly) return `<article class="nota liq"><div class="quien"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(n.cliente || n.originalName || n.filename))}</span><div><div class="cli">${nombre(n)}</div><div class="folio">${money(n.total)} · ${sub(n)}</div></div></div><span class="pill-est"><i style="--c:var(--verde)"></i>Liquidado</span>${c.masBtn}</article>`;
         return `<article class="nota">
           <div class="fila"><div class="quien"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(n.cliente || n.originalName || n.filename))}</span><div><div class="cli">${nombre(n)}</div><div class="folio">${sub(n)} · total ${money(n.total)}</div></div></div>
           <div class="monto">${c.saldoH}<div class="de">saldo</div></div></div>
@@ -951,6 +983,8 @@
       if (ent) { const id = ent.getAttribute("data-ent"); if (id) openEnt(id); return; }
       const del = e.target.closest("[data-del]");
       if (del) { openDel(del.getAttribute("data-del")); return; }
+      const reab = e.target.closest("[data-reabrir]");
+      if (reab) { openReabrir(reab.getAttribute("data-reabrir")); return; }
       const fix = e.target.closest("[data-fixtipo]");
       if (fix) { e.stopPropagation(); const id = fix.getAttribute("data-fixtipo"); if (id) openTipoFix(id); }
     });
@@ -1383,7 +1417,7 @@
 
     // Hojas
     const overlays = () => document.querySelectorAll(".overlay");
-    function closeAll() { overlays().forEach(o => o.classList.remove("show")); payingId = null; deliveringId = null; fixingId = null; deletingId = null; }
+    function closeAll() { overlays().forEach(o => o.classList.remove("show")); payingId = null; deliveringId = null; fixingId = null; deletingId = null; reabJust = ""; }
     function openUp() { closeAll(); $("overlayUp").classList.add("show"); }
     function closeUp() { $("overlayUp").classList.remove("show"); }
     $("cancelUp").addEventListener("click", closeUp);
@@ -1391,10 +1425,41 @@
     $("overlayMas").addEventListener("click", (e) => { if (e.target === $("overlayMas")) closeAll(); });
     addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
 
+    // Reabrir una nota liquidada: primero la justificación, luego pago/ajuste o borrado
+    let reabId = null, reabJust = "";
+    const overlayReab = $("overlayReab"), reabRazon = $("reabRazon"), reabErr = $("reabErr");
+    function openReabrir(id) {
+      closeAll();
+      reabId = id;
+      const n = (window.__allNotas || []).find(x => String(x.id) === String(id));
+      $("reabClient").textContent = n ? `${n.cliente || n.originalName || ""} · total ${money(n.total)} · liquidada` : "";
+      reabRazon.value = ""; reabErr.textContent = "";
+      overlayReab.classList.add("show");
+      reabRazon.focus();
+    }
+    function closeReab() { overlayReab.classList.remove("show"); }
+    function razonReab() {
+      const t = reabRazon.value.trim();
+      if (t.length < 10) { reabErr.textContent = "Escribe por qué se reabre (mínimo 10 caracteres)."; reabRazon.focus(); return null; }
+      return t;
+    }
+    $("cancelReab").addEventListener("click", closeReab);
+    overlayReab.addEventListener("click", (e) => { if (e.target === overlayReab) closeReab(); });
+    $("reabPay").addEventListener("click", () => {
+      const t = razonReab(); if (!t) return;
+      closeReab(); openPay(reabId); reabJust = t;
+    });
+    $("reabDel").addEventListener("click", () => {
+      const t = razonReab(); if (!t) return;
+      closeReab(); openDel(reabId);
+      delRazon.value = t; delRazon.dispatchEvent(new Event("input"));
+    });
+
     // Payments modal
     function openPay(id) {
       closeAll();
       payingId = id;
+      reabJust = "";
       const n = (window.__allNotas || []).find(x => String(x.id) === String(id));
       payClient.textContent = n ? `${n.cliente || n.originalName || ""} · saldo ${money(n.saldo)}` : "";
       payAmount.value = "";
@@ -1408,6 +1473,7 @@
     function closePay() {
       overlayPay.classList.remove("show");
       payingId = null;
+      reabJust = "";
       payAmount.value = "";
     }
     cancelPay.addEventListener("click", closePay);
@@ -1423,7 +1489,7 @@
         const r = await fetch("/api/pago", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: payingId, monto: val, metodo: selectedMethod })
+          body: JSON.stringify(reabJust ? { id: payingId, monto: val, metodo: selectedMethod, justificacion: reabJust } : { id: payingId, monto: val, metodo: selectedMethod })
         });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) {
