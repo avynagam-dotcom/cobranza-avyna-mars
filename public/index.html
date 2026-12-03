@@ -97,6 +97,13 @@
     .resumen .de b { color: var(--crema); }
     .riel { height: 10px; border-radius: 999px; background: var(--panel-2); overflow: hidden; border: 1px solid var(--linea); margin-top: 10px; }
     .riel i { display: block; height: 100%; width: 0; background: var(--oro); border-radius: 999px; transition: width 1s var(--ease); }
+    /* Tarjeta dorada compacta: solo el % cobrado de pedidos entregados (portado del tablero de Netie, 3-dic-2026) */
+    .resumen > .dorada { border-radius: 18px; padding: 16px 20px 14px; min-height: 0; }
+    .resumen > .dorada::after { display: none; }
+    .resumen > .dorada .q { margin-top: 8px; }
+    .resumen > .dorada .n { font-size: 52px; }
+    .resumen > .dorada .ab { padding-top: 6px; }
+    .resumen .pila { margin-top: 12px; }
 
     /* Dashboard: rejilla */
     .rejilla { display: grid; grid-template-columns: 330px 1fr 330px; grid-template-areas: "oro sem margen" "porc sem margen" "lista lista deben"; gap: 18px; padding-bottom: 60px; }
@@ -297,6 +304,17 @@
       .titulo { margin: 24px 0 16px; gap: 10px; }
       .pastilla { height: 44px; padding: 0 16px; }
       .resumen { grid-template-columns: 1fr; gap: 10px; }
+      .resumen .t { padding: 14px 16px; }
+      .resumen .num { font-size: 24px; }
+      .resumen .pila { margin-top: 8px; height: 8px; }
+      .resumen .ley { margin-top: 6px; }
+      .resumen > .dorada { padding: 12px 16px; }
+      .resumen > .dorada .arr { display: none; }
+      .resumen > .dorada .q { margin-top: 0; }
+      .resumen > .dorada .n { font-size: 44px; line-height: 1; }
+      /* Celular: el buscador va primero, para no bajar con el dedo a buscar una clienta */
+      body:not(.v-cifras) #vistaLista { display: flex; flex-direction: column; }
+      #vistaLista > .barra { order: -1; margin: 0 0 12px; }
       .rejilla { grid-template-columns: 1fr; grid-template-areas: "oro" "porc" "sem" "margen" "lista" "deben"; gap: 14px; }
       .t { padding: 20px 18px; } .a-oro { padding: 12px; }
       .dorada .n { font-size: 76px; }
@@ -384,15 +402,17 @@
     <!-- ===== Vistas de lista: Operación Diaria, Quién debe, buscador, papelera ===== -->
     <div id="vistaLista">
       <section class="resumen" aria-label="Resumen">
-        <div class="t">
-          <div class="eti">Cobrado de pedidos entregados que aún deben</div>
-          <div class="fila"><span class="num"><span id="kPctAbR">—</span><small>%</small></span><span class="de" id="kPctAbSub">—</span></div>
-          <div class="riel"><i id="kBarAb"></i></div>
+        <div class="dorada">
+          <div class="arr"><span>Hoy</span><svg viewBox="0 0 427.5 37.5" aria-hidden="true"><use href="#logoAvyna" /></svg></div>
+          <p class="q">Cobrado de pedidos entregados</p>
+          <p class="n"><b id="kPctAbR" style="font-weight:inherit">—</b><span>%</span></p>
+          <div class="ab" id="kPctAbSub">—</div>
         </div>
         <div class="t">
-          <div class="eti">Cobranza histórica, desde el inicio</div>
-          <div class="fila"><span class="num"><span id="kPctR">—</span><small>%</small></span><span class="de" id="kPctSub">—</span></div>
-          <div class="riel"><i id="kBar"></i></div>
+          <div class="eti">Por cobrar</div>
+          <div class="fila"><span class="num" id="kPorCobrar">—</span></div>
+          <div class="pila" id="kPila" aria-hidden="true"></div>
+          <div class="ley" id="kLey"></div>
         </div>
       </section>
 
@@ -1156,6 +1176,17 @@
       return { c: "e", t: "En plazo" };
     }
 
+    // Barra vencido / por vencer / en plazo del saldo de pedidos entregados
+    function pintaPila(notas, elPila, elLey) {
+      const por = { v: 0, p: 0, e: 0 };
+      notas.filter(n => n.deliveredAt && (n.tipo === "pedido" || !n.tipo) && typeof n.saldo === "number" && n.saldo > 0)
+        .forEach(n => { por[estadoSaldo(n).c] += n.saldo; });
+      const tramos = [["Vencido", "v", "var(--rojo)"], ["Por vencer", "p", "var(--oro)"], ["En plazo", "e", "var(--verde)"]];
+      elPila.innerHTML = tramos.map(([, s, c]) => por[s] ? `<span style="flex:${por[s]};background:${c}"></span>` : "").join("");
+      elLey.innerHTML = tramos.map(([l, s], i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${l}<b>${money(por[s])}</b></span>`).join("");
+      return por;
+    }
+
     function paintDash() {
       const k = window.__kpis;
       const notas = window.__allNotas || [];
@@ -1171,15 +1202,11 @@
 
       // Por cobrar con barra vencido / por vencer / en plazo
       const con = notas.filter(n => n.deliveredAt && (n.tipo === "pedido" || !n.tipo) && typeof n.saldo === "number" && n.saldo > 0);
-      const por = { v: 0, p: 0, e: 0 };
-      con.forEach(n => { por[estadoSaldo(n).c] += n.saldo; });
+      const por = pintaPila(notas, $("dPila"), $("dLey"));
       $("dPor").textContent = money(k.totalSaldo || 0);
       const chip = $("dVencChip");
       chip.hidden = !(por.v > 0);
       chip.textContent = `${money(por.v)} vencido`;
-      const tramos = [["Vencido", "v", "var(--rojo)"], ["Por vencer", "p", "var(--oro)"], ["En plazo", "e", "var(--verde)"]];
-      $("dPila").innerHTML = tramos.map(([, s, c]) => por[s] ? `<span style="flex:${por[s]};background:${c}"></span>` : "").join("");
-      $("dLey").innerHTML = tramos.map(([l, s], i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${l}<b>${money(por[s])}</b></span>`).join("");
 
       pintaBarras();
 
@@ -1224,18 +1251,12 @@
         if (!j || !j.ok) return;
         window.__kpis = j;
 
-        const pct = (j.pctCobranza || 0);
-        $("kPctR").textContent = (pct * 100).toFixed(1);
-        $("kPctSub").textContent = `${money(j.totalCobrado || 0)} / ${money(j.totalCobrable || 0)}`;
-        $("kBar").style.width = Math.max(0, Math.min(100, Math.round(pct * 100))) + "%";
-
-        // Pulso vivo: solo notas con saldo pendiente (Netie 2026-07-17).
+        // Tarjeta dorada: solo el % cobrado de pedidos entregados, con Cobrado / Entregado (Netie, 3-dic-2026)
         const pctAbierta = (j.pctCobranzaAbierta ?? 1);
         $("kPctAbR").textContent = (pctAbierta * 100).toFixed(1);
-        $("kPctAbSub").textContent = (j.notasAbiertasCount || 0) > 0
-          ? `${money(j.totalCobradoAbierto || 0)} / ${money(j.totalCobrableAbierto || 0)} · ${j.notasAbiertasCount} pedidos con saldo`
-          : "Ningún pedido entregado tiene saldo";
-        $("kBarAb").style.width = Math.max(0, Math.min(100, Math.round(pctAbierta * 100))) + "%";
+        $("kPctAbSub").innerHTML = `<span>Cobrado <b>${money(j.totalCobradoAbierto || 0)}</b></span><span>Entregado <b>${money(j.totalCobrableAbierto || 0)}</b></span>`;
+        $("kPorCobrar").textContent = money(j.totalSaldo || 0);
+        pintaPila(window.__allNotas || [], $("kPila"), $("kLey"));
 
         if (window.__viewMode === "cifras") paintDash();
       } catch (e) { }
