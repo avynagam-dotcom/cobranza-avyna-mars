@@ -614,6 +614,13 @@ app.post("/api/pago", (req, res) => {
 
     const n = notas[idx];
 
+    // Reabrir una nota liquidada exige justificación (portado del tablero de Netie, 3-dic-2026).
+    const justificacion = String((req.body || {}).justificacion || "").trim();
+    const reabre = computeCredito(n).statusCredito === "LIQUIDADO";
+    if (reabre && justificacion.length < 10) {
+      return res.status(400).json({ ok: false, message: "Esta nota ya está liquidada. Para reabrirla escribe la justificación (mínimo 10 caracteres)." });
+    }
+
     // Cálculo de comisión si es tarjeta
     let comision = 0;
     if (mtd === "tarjeta") {
@@ -639,6 +646,7 @@ app.post("/api/pago", (req, res) => {
       comision: Number(comision.toFixed(2)),
       fecha: new Date().toISOString()
     };
+    if (reabre) nuevoPago.justificacion = justificacion;
 
     n.pagos.push(nuevoPago);
     n.pagado = Number((n.pagado || 0) + val);
@@ -658,6 +666,12 @@ app.post("/api/pago", (req, res) => {
     notas[idx] = n;
     liberarBonificacionesAsociadas(notas, n.id);
     saveDB(notas);
+    if (reabre) {
+      // Bitácora de negocio de reaperturas, solo si el pago ya quedó guardado
+      appendBusinessAuditLog("NOTA_REABIERTA", {
+        notaId: n.id, cliente: n.cliente || null, monto: val, justificacion, authUser: getAuthUser(req),
+      });
+    }
 
     return res.json({ ok: true, nota: { ...n, ...computeCredito(n) } });
   } catch (e) {
