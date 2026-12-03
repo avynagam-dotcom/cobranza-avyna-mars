@@ -257,6 +257,14 @@
     .nota.liq .cli, .nota.liq .folio { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
     .nota.liq .pill-est { padding: 4px 10px; flex: none; }
     .nota.liq .mas { width: 44px; height: 44px; }
+    /* Quién debe en celular: clienta, días vencido, saldo y Cobrar */
+    .nota.deb { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+    .nota.deb .deb-txt { flex: 1; min-width: 0; }
+    .nota.deb .deb-txt b { display: block; color: var(--crema); font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nota.deb .deb-txt small { font-size: 14px; color: var(--rojo); }
+    .nota.deb .deb-der { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+    .nota.deb .cifra { font-size: 17px; }
+    .nota.deb .pagar { flex: none; height: 44px; padding: 0 16px; }
     .nota .fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .nota .monto { text-align: right; }
     .nota .monto .cifra { font-size: 22px; }
@@ -442,7 +450,7 @@
         <div class="tags">
           <span class="tag">Lista (batch): <b id="countBatch">0</b></span>
           <span class="tag">Histórico: <b id="countAll">0</b></span>
-          <span class="tag">Pendientes: <b id="countPend">0</b></span>
+          <span class="tag">Vencidos: <b id="countPend">0</b></span>
         </div>
       </div>
 
@@ -457,7 +465,7 @@
       </table></div>
       <div class="tarjetas" id="tarjetas"></div>
 
-      <div class="foot">Por defecto ves el <b>batch actual</b>. Con búsqueda ves <b>histórico</b>. “Quién debe” muestra <b>pendientes globales</b> (entregadas con saldo).</div>
+      <div class="foot">Por defecto ves el <b>batch actual</b>. Con búsqueda ves <b>histórico</b>. “Quién debe” muestra <b>solo vencidos</b>, del saldo más alto al más bajo.</div>
     </div>
 
     <!-- ===== Dashboard de Resultados (dirección C) ===== -->
@@ -940,8 +948,32 @@
       return { saldoH, estadoBtn, hint, acc, liq, masBtn };
     }
 
+    function diasVencido(n) { return n.dueAt ? Math.max(1, diasEntre(new Date(n.dueAt), new Date())) : null; }
     function render(list, opts) {
       const readonly = !!(opts && opts.readonly);
+      // Quién debe: Cliente / Saldo vencido / Días vencido, sin número de nota (Netie, 3-dic-2026)
+      const thead = tbody.previousElementSibling;
+      if (!thead.dataset.orig) thead.dataset.orig = thead.innerHTML;
+      thead.innerHTML = opts && opts.deben
+        ? `<tr><th style="width:44%">Cliente</th><th class="der">Saldo vencido</th><th>Días vencido</th><th class="der"><span class="sr">Acción</span></th></tr>`
+        : thead.dataset.orig;
+      if (opts && opts.deben) {
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td class="vacio" colspan="4">Nadie tiene saldo vencido.</td></tr>`;
+          tarjetas.innerHTML = `<div class="nota vacio">Nadie tiene saldo vencido.</div>`;
+          return;
+        }
+        const venc = d => d == null ? "Vencido" : `Vencido hace ${d} día${d === 1 ? "" : "s"}`;
+        const nom = n => n.cliente || n.originalName || n.filename || "—";
+        tbody.innerHTML = list.map(n => `<tr><td><div class="quien" style="align-items:center"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(nom(n)))}</span><div class="cli">${escapeHtml(nom(n))}</div></div></td>
+            <td class="der"><span class="cifra">${money(n.saldo)}</span></td>
+            <td><span class="vence mal" style="margin:0">${venc(diasVencido(n))}</span></td>
+            <td class="der"><div class="acc"><button type="button" class="pagar" data-pay="${n.id}">Registrar pago</button></div></td></tr>`).join("");
+        tarjetas.innerHTML = list.map(n => `<article class="nota deb"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(nom(n)))}</span>
+            <div class="deb-txt"><b>${escapeHtml(nom(n))}</b><small>${venc(diasVencido(n))}</small></div>
+            <div class="deb-der"><span class="cifra">${money(n.saldo)}</span><button type="button" class="pagar" data-pay="${n.id}">Cobrar</button></div></article>`).join("");
+        return;
+      }
       if (!list || !list.length) {
         tbody.innerHTML = `<tr><td class="vacio" colspan="6">${readonly ? "Papelera vacía." : "Sin notas para mostrar."}</td></tr>`;
         tarjetas.innerHTML = `<div class="nota vacio">${readonly ? "Papelera vacía." : "Sin notas para mostrar."}</div>`;
@@ -1010,7 +1042,9 @@
     function setView(v) {
       window.__viewMode = v;
       closeAll();
-      if (v !== "cifras" && search.value) { search.value = ""; toggleClearBtn(); }
+      // Cambiar de pestaña limpia la búsqueda: si no, Quién debe se filtraba
+      // con lo último que se buscó y parecía vacía (Netie, 3-dic-2026).
+      if (search.value) { search.value = ""; toggleClearBtn(); }
       applyFilter();
       if (v === "cifras") scrollTo(0, 0);
     }
@@ -1043,7 +1077,7 @@
       }
 
       if (window.__viewMode === "pendientes") {
-        modeHint.textContent = "Mostrando PENDIENTES — vencidos primero, luego por saldo.";
+        modeHint.textContent = "Solo vencidos, del saldo más alto al más bajo.";
       } else {
         modeHint.textContent = q
           ? "Mostrando HISTÓRICO (buscador)."
@@ -1082,7 +1116,8 @@
         } else {
           vencidoBox.classList.remove("show");
         }
-        render(pendientes);
+        // Quién debe = solo vencidos; lo que está en plazo todavía no es deuda (Netie, 3-dic-2026)
+        render(vencidos.slice().sort((a, b) => (b.saldo || 0) - (a.saldo || 0)), { deben: true });
         return;
       }
 
@@ -1359,7 +1394,8 @@
         countBatch.textContent = String(current.length);
         $("nBatch").textContent = String(current.length);
 
-        const pend = notas.filter(x => !!x.deliveredAt).filter(x => typeof x.saldo === "number" && x.saldo > 0).filter(x => x.tipo === "pedido" || !x.tipo);
+        const pend = notas.filter(x => !!x.deliveredAt).filter(x => typeof x.saldo === "number" && x.saldo > 0).filter(x => x.tipo === "pedido" || !x.tipo)
+          .filter(x => (x.statusCredito || "").toUpperCase() === "VENCIDO");
         countPend.textContent = String(pend.length);
         $("nPend").textContent = String(pend.length);
 
