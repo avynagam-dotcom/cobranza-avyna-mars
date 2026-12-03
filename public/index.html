@@ -377,14 +377,14 @@
     <div id="vistaLista">
       <section class="resumen" aria-label="Resumen">
         <div class="t">
-          <div class="eti">% Cobranza (histórico)</div>
-          <div class="fila"><span class="num"><span id="kPctR">—</span><small>%</small></span><span class="de" id="kPctSub">—</span></div>
-          <div class="riel"><i id="kBar"></i></div>
-        </div>
-        <div class="t">
-          <div class="eti">Cartera abierta (pulso vivo)</div>
+          <div class="eti">Cobrado de pedidos entregados que aún deben</div>
           <div class="fila"><span class="num"><span id="kPctAbR">—</span><small>%</small></span><span class="de" id="kPctAbSub">—</span></div>
           <div class="riel"><i id="kBarAb"></i></div>
+        </div>
+        <div class="t">
+          <div class="eti">Cobranza histórica, desde el inicio</div>
+          <div class="fila"><span class="num"><span id="kPctR">—</span><small>%</small></span><span class="de" id="kPctSub">—</span></div>
+          <div class="riel"><i id="kBar"></i></div>
         </div>
       </section>
 
@@ -426,11 +426,11 @@
       <div class="rejilla">
         <section class="t a-oro" aria-label="Cobrado de pedidos entregados">
           <div class="dorada">
-            <div class="arr"><span>Desde el inicio</span><svg viewBox="0 0 427.5 37.5" aria-hidden="true"><use href="#logoAvyna" /></svg></div>
-            <p class="q">Cobrado de pedidos entregados</p>
+            <div class="arr"><span>Hoy</span><svg viewBox="0 0 427.5 37.5" aria-hidden="true"><use href="#logoAvyna" /></svg></div>
+            <p class="q">Cobrado de pedidos entregados que aún deben</p>
             <p class="n"><b id="dPct" style="font-weight:inherit">0</b><span>%</span></p>
             <div class="ab"><span>Cobrado <b id="dCob">$0</b></span><span>Entregado <b id="dEnt">$0</b></span></div>
-            <p class="nota-d">Pagos acumulados (solo entregadas)</p>
+            <p class="nota-d" id="dNotaOro">—</p>
           </div>
         </section>
 
@@ -477,7 +477,7 @@
             <div><h2>Pedidos que todavía deben</h2><p class="sub">Vencido hace 30 días o menos</p></div></div>
           <div class="grande"><b id="dUrg">$0</b><span class="chip rojo" id="dUrgChip" hidden>Vencido</span></div>
           <p class="exp">Ya debía estar pagado: no llegó el primer 50% al entregar o el segundo 50% venció hace poco.</p>
-          <div class="dato"><span>Pedidos entregados que aún no terminan de pagar<br><small class="exp" id="dAbSub">—</small></span><b id="dAbPct">—</b></div>
+          <div class="dato"><span>Cobranza histórica, desde el inicio<br><small class="exp" id="dAbSub">—</small></span><b id="dAbPct">—</b></div>
           <div class="dato"><span>Vencido hace más de 30 días<br><small class="exp">Se cobra en abonos pequeños: son las clientas que más batallan para pagar</small></span><b id="dVieja">$0</b></div>
           <div class="anidada">
             <h3>Costos</h3>
@@ -1154,9 +1154,11 @@
       $("corte").textContent = "Corte al " + hoy.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "");
       if (!k) return;
 
-      $("dPct").textContent = Math.round((k.pctCobranza || 0) * 100);
-      $("dCob").textContent = money(k.totalCobrado || 0);
-      $("dEnt").textContent = money(k.totalCobrable || 0);
+      const nAbO = k.notasAbiertasCount || 0;
+      $("dPct").textContent = ((k.pctCobranzaAbierta ?? 1) * 100).toFixed(1).replace(/\.0$/, "");
+      $("dCob").textContent = money(k.totalCobradoAbierto || 0);
+      $("dEnt").textContent = money(k.totalCobrableAbierto || 0);
+      $("dNotaOro").textContent = nAbO > 0 ? `Son ${nAbO} pedidos entregados que todavía tienen saldo` : "Ningún pedido entregado tiene saldo";
 
       // Por cobrar con barra vencido / por vencer / en plazo
       const con = notas.filter(n => n.deliveredAt && (n.tipo === "pedido" || !n.tipo) && typeof n.saldo === "number" && n.saldo > 0);
@@ -1198,11 +1200,8 @@
       $("dUrg").textContent = money(urg);
       $("dUrg").classList.toggle("rojo", urg > 0);
       $("dUrgChip").hidden = !(urg > 0);
-      const nAb = k.notasAbiertasCount || 0;
-      $("dAbPct").textContent = ((k.pctCobranzaAbierta ?? 1) * 100).toFixed(1).replace(/\.0$/, "") + "%";
-      $("dAbSub").textContent = nAb > 0
-        ? `Son ${nAb} y suman ${money(k.totalCobrableAbierto || 0)}. Ya te pagaron ${money(k.totalCobradoAbierto || 0)} de eso.`
-        : "Sin notas pendientes de liquidar";
+      $("dAbPct").textContent = ((k.pctCobranza || 0) * 100).toFixed(1).replace(/\.0$/, "") + "%";
+      $("dAbSub").textContent = `Todos los pedidos entregados: cobrado ${money(k.totalCobrado || 0)} de ${money(k.totalCobrable || 0)}`;
       $("dVieja").textContent = money(k.montoCarteraVieja || 0);
       $("dCom").textContent = money(k.totalComisiones || 0);
       $("dBon").textContent = money(k.gastoBonificaciones || 0);
@@ -1225,8 +1224,8 @@
         const pctAbierta = (j.pctCobranzaAbierta ?? 1);
         $("kPctAbR").textContent = (pctAbierta * 100).toFixed(1);
         $("kPctAbSub").textContent = (j.notasAbiertasCount || 0) > 0
-          ? `${money(j.totalCobradoAbierto || 0)} / ${money(j.totalCobrableAbierto || 0)} · ${j.notasAbiertasCount} nota(s) sin liquidar`
-          : "Sin notas pendientes de liquidar";
+          ? `${money(j.totalCobradoAbierto || 0)} / ${money(j.totalCobrableAbierto || 0)} · ${j.notasAbiertasCount} pedidos con saldo`
+          : "Ningún pedido entregado tiene saldo";
         $("kBarAb").style.width = Math.max(0, Math.min(100, Math.round(pctAbierta * 100))) + "%";
 
         if (window.__viewMode === "cifras") paintDash();
