@@ -307,6 +307,9 @@
     .drop { margin-top: 16px; border: 1px dashed var(--linea-2); border-radius: 18px; padding: 22px 16px; text-align: center; color: var(--texto-2); transition: border-color .2s, background .2s; }
     .drop.drag { border-color: var(--oro); background: rgb(240 200 91 / .12); color: var(--crema); }
     .drop .btn { margin-top: 12px; }
+    .pend { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--oro); border-radius: 18px; padding: 14px 16px; color: var(--texto-2); }
+    .pend[hidden] { display: none; }
+    .pend b { color: var(--crema); word-break: break-all; }
     #msg { font-size: 14px; font-weight: 700; margin-top: 12px; min-height: 1em; }
     #msg.ok { color: var(--verde); } #msg.err { color: var(--rojo); }
     .op { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 52px; border: 0; border-bottom: 1px solid var(--linea); background: none; color: var(--crema); font-weight: 600; font-size: 16px; padding: 0 4px; text-align: left; }
@@ -608,10 +611,6 @@
   <div id="overlayUp" class="overlay" role="dialog" aria-modal="true" aria-labelledby="upT">
     <div class="modal">
       <h3 id="upT">Subir nota PDF</h3>
-      <div id="dropZone" class="drop">Arrastra aquí el PDF
-        <div><button id="pickBtn2" class="btn" type="button">Seleccionar PDF</button></div>
-      </div>
-      <input id="fileInput" type="file" accept="application/pdf" hidden />
       <label for="tipoNota">Tipo de nota</label>
       <select id="tipoNota">
         <option value="pedido" selected>Pedido normal</option>
@@ -622,6 +621,11 @@
       <input id="justificacionInput" class="campo" type="text" placeholder="Justificación (obligatoria)" style="display:none" />
       <input id="notaOrigenIdInput" class="campo" type="text" list="origenDatalist" placeholder="Sin pedido de origen (opcional) — escribe para buscar" autocomplete="off" style="display:none" />
       <datalist id="origenDatalist"></datalist>
+      <div id="dropZone" class="drop">Arrastra aquí el PDF
+        <div><button id="pickBtn2" class="btn" type="button">Seleccionar PDF</button></div>
+      </div>
+      <input id="fileInput" type="file" accept="application/pdf" hidden />
+      <div id="upPend" class="pend" hidden><span>PDF listo: <b id="upPendNom"></b></span><button id="upPendBtn" class="btn" type="button">Subir nota</button></div>
       <div id="msg" role="status"></div>
       <div class="row"><button id="cancelUp" class="btn2" type="button">Cerrar</button></div>
     </div>
@@ -743,6 +747,7 @@
 
     // Uploader: clasificación
     const tipoNotaSelect = $("tipoNota");
+    let pdfPendiente = null; // PDF soltado que espera a que se elija el tipo de nota
     const justificacionInput = $("justificacionInput");
     const notaOrigenIdInput = $("notaOrigenIdInput");
     const hintPrecioTipo = $("hintPrecioTipo");
@@ -1462,7 +1467,7 @@
       const notaOrigenId = origenPicker.resolveId();
 
       if (tipo !== "pedido" && !justificacion) {
-        openUp();
+        $("overlayUp").classList.add("show");
         setMsg("err", "Debes indicar la justificación para bonificación/reposición.");
         return;
       }
@@ -1502,9 +1507,17 @@
 
     // Hojas
     const overlays = () => document.querySelectorAll(".overlay");
-    function closeAll() { overlays().forEach(o => o.classList.remove("show")); payingId = null; deliveringId = null; fixingId = null; deletingId = null; reabJust = ""; }
+    function closeAll() { overlays().forEach(o => o.classList.remove("show")); payingId = null; deliveringId = null; fixingId = null; deletingId = null; reabJust = ""; pdfPendiente = null; mostrarPendiente(); }
     function openUp() { closeAll(); $("overlayUp").classList.add("show"); }
-    function closeUp() { $("overlayUp").classList.remove("show"); }
+    function closeUp() { $("overlayUp").classList.remove("show"); pdfPendiente = null; mostrarPendiente(); }
+    function mostrarPendiente() {
+      $("upPend").hidden = !pdfPendiente;
+      dropZone.hidden = !!pdfPendiente;
+      if (pdfPendiente) $("upPendNom").textContent = pdfPendiente.name;
+    }
+    // Un PDF soltado fuera de la ventana no se sube solo: espera a que Mar elija el tipo de nota
+    function esperarTipo(f) { openUp(); pdfPendiente = f; mostrarPendiente(); }
+    $("upPendBtn").addEventListener("click", () => { if (pdfPendiente) uploadFile(pdfPendiente); });
     $("cancelUp").addEventListener("click", closeUp);
     $("overlayUp").addEventListener("click", (e) => { if (e.target === $("overlayUp")) closeUp(); });
     $("overlayMas").addEventListener("click", (e) => { if (e.target === $("overlayMas")) closeAll(); });
@@ -1852,7 +1865,7 @@
       }, 450);
     });
     pickBtn2.addEventListener("click", () => fileInput.click());
-    $("zonaPdf").addEventListener("click", () => fileInput.click());
+    $("zonaPdf").addEventListener("click", openUp);
     fileInput.addEventListener("change", () => {
       const f = fileInput.files && fileInput.files[0];
       if (!f) return;
@@ -1877,7 +1890,7 @@
     ["dragleave", "drop"].forEach(t => addEventListener(t, e => {
       e.preventDefault();
       if (t === "drop" || !e.relatedTarget) document.body.classList.remove("arrastre");
-      if (t === "drop" && e.dataTransfer && e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+      if (t === "drop" && e.dataTransfer && e.dataTransfer.files[0]) esperarTipo(e.dataTransfer.files[0]);
     }));
 
     // REFRESH “REAL” EN iPHONE: al volver a la app y con polling suave cuando está visible
