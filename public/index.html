@@ -1905,6 +1905,24 @@
       ultimoToque = ahora;
     }, { passive: false });
   </script>
+  <script id="teclado-celular">
+    // Teclado del celular (4-dic-2026): las ventanas miden solo el espacio visible
+    // arriba del teclado, para ver la tarjeta y el monto mientras se teclea.
+    (function () {
+      if (!window.visualViewport) return;
+      function acomodarAlTeclado() {
+        var vv = window.visualViewport;
+        document.querySelectorAll(".overlay").forEach(function (v) {
+          v.style.top = vv.offsetTop + "px";
+          v.style.height = vv.height + "px";
+          v.style.bottom = "auto";
+        });
+      }
+      window.visualViewport.addEventListener("resize", acomodarAlTeclado);
+      window.visualViewport.addEventListener("scroll", acomodarAlTeclado);
+      acomodarAlTeclado();
+    })();
+  </script>
 </body>
 
 </html>
