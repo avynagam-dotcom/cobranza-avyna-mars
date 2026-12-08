@@ -259,17 +259,17 @@
     .mas { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--linea-2); background: none; color: var(--texto-2); display: grid; place-items: center; flex: none; transition: border-color .2s, color .2s; }
     .mas:hover { border-color: var(--oro); color: var(--oro); }
     /* Nota liquidada compacta (portado del tablero de Netie, 3-dic-2026) */
-    .nota.liq { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
-    .nota.liq .quien { flex: 1; min-width: 0; align-items: center; }
+    .nota.liq { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; }
+    .nota.liq .quien { flex: 1 1 160px; min-width: 0; align-items: center; }
     .nota.liq .quien > div { min-width: 0; }
     .nota.liq .cli { flex-wrap: nowrap; }
-    .nota.liq .cli, .nota.liq .folio { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .nota.liq .cli, .nota.liq .folio { overflow-wrap: anywhere; display: block; }
     .nota.liq .pill-est { padding: 4px 10px; flex: none; }
     .nota.liq .mas { width: 44px; height: 44px; }
     /* Quién debe en celular: clienta, días vencido, saldo y Cobrar */
     .nota.deb { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
     .nota.deb .deb-txt { flex: 1; min-width: 0; }
-    .nota.deb .deb-txt b { display: block; color: var(--crema); font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nota.deb .deb-txt b { display: block; color: var(--crema); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
     .nota.deb .deb-txt small { font-size: 14px; color: var(--rojo); }
     .nota.deb .deb-der { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
     .nota.deb .cifra { font-size: 17px; }
@@ -646,6 +646,7 @@
         <button class="methodBtn" type="button" data-mtd="tarjeta">Tarjeta</button>
         <button class="methodBtn" type="button" data-mtd="transferencia">Transferencia</button>
       </div>
+      <div id="payErr" role="alert" style="color: var(--rojo); font-weight: 700; font-size: 15px; margin-top: 10px; min-height: 0"></div>
       <div id="feeNote" class="statusHint" style="display:none">Tarjeta: la comisión de <b>4.06%</b> será descontada de tu utilidad.</div>
 
       <div class="row">
@@ -796,6 +797,7 @@
     const methodBtns = document.querySelectorAll(".methodBtn");
     const feeNote = $("feeNote");
     let payingId = null;
+    let pagoDeMasOk = null; // monto ya confirmado como pago de más
     let selectedMethod = "efectivo";
 
     methodBtns.forEach(btn => {
@@ -1565,6 +1567,9 @@
       methodBtns.forEach(b => b.classList.remove("active"));
       document.querySelector('[data-mtd="efectivo"]').classList.add("active");
       feeNote.style.display = "none";
+      pagoDeMasOk = null;
+      savePay.textContent = "Guardar pago";
+      $("payErr").textContent = "";
       overlayPay.classList.add("show");
       payAmount.focus();
     }
@@ -1573,15 +1578,29 @@
       payingId = null;
       reabJust = "";
       payAmount.value = "";
+      pagoDeMasOk = null;
+      savePay.textContent = "Guardar pago";
+      $("payErr").textContent = "";
     }
     cancelPay.addEventListener("click", closePay);
+    payAmount.addEventListener("input", () => { $("payErr").textContent = ""; if (pagoDeMasOk !== null) { pagoDeMasOk = null; savePay.textContent = "Guardar pago"; } });
     overlayPay.addEventListener("click", (e) => { if (e.target === overlayPay) closePay(); });
 
     savePay.addEventListener("click", async () => {
       const raw = (payAmount.value || "").trim().replace(/[$,\s]/g, "");
       const val = Number(raw);
       // Permitimos negativos (ajustes / reversos). Solo bloqueamos 0 o no-número.
-      if (!Number.isFinite(val) || val === 0) return;
+      if (!Number.isFinite(val) || val === 0) { $("payErr").textContent = "Escribe el monto del pago."; payAmount.focus(); return; }
+
+      // Pago mayor al saldo: avisa cuánto sobra y pide tocar Guardar otra vez.
+      const notaPago = (window.__allNotas || []).find(x => String(x.id) === String(payingId));
+      const deMas = window.avisoPagoDeMas(val, notaPago ? notaPago.saldo : null);
+      if (deMas && pagoDeMasOk !== val) {
+        pagoDeMasOk = val;
+        $("payErr").textContent = deMas;
+        savePay.textContent = "Sí, guardar " + money(val);
+        return;
+      }
 
       try {
         const r = await fetch("/api/pago", {
@@ -1600,6 +1619,11 @@
       }
 
       closePay();
+      const av = $("aviso");
+      av.textContent = `Pago de ${money(val)} registrado`;
+      av.className = "aviso show";
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => av.classList.remove("show"), 2800);
       await refreshList();
     });
 
@@ -1612,7 +1636,7 @@
       const esBonifRepo = n && n.tipo && n.tipo !== "pedido";
       entDesc.innerHTML = esBonifRepo
         ? `Se marcará como <b>ENTREGADA</b> la ${n.tipo === "reposicion" ? "reposición" : "bonificación"} de: <b>${escapeHtml(label)}</b><br/>No genera ventana de cobranza — es un regalo/reposición, no hay nada que cobrar.`
-        : `Se marcará como <b>ENTREGADO</b>: <b>${escapeHtml(label)}</b><br/>Inicia el crédito y fija vencimiento en <b>15 días</b> (contando el día de entrega).`;
+        : `Se marcará como <b>ENTREGADO</b>: <b>${escapeHtml(label)}</b><br/>Inicia el crédito y fija vencimiento en <b>14 días</b> (contando el día de entrega).`;
       overlayEnt.classList.add("show");
     }
     function closeEnt() { overlayEnt.classList.remove("show"); deliveringId = null; }
@@ -1917,6 +1941,14 @@
       if (ahora - ultimoToque < 350 && !e.target.closest("input, textarea, select, button, a, label, [role=button], [data-pay], [data-reabrir], .chat-sug")) e.preventDefault();
       ultimoToque = ahora;
     }, { passive: false });
+  </script>
+  <script id="pago-de-mas">
+    // Pago mayor al saldo (8-dic-2026): devuelve el aviso, o "" si no hay nada que avisar.
+    window.avisoPagoDeMas = function (monto, saldo) {
+      if (typeof saldo !== "number" || !Number.isFinite(saldo) || !(monto > 0) || monto <= saldo) return "";
+      const pesos = (n) => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return "Debe " + pesos(saldo) + " y vas a registrar " + pesos(monto) + ": sobran " + pesos(monto - saldo) + ". Si es correcto, toca otra vez para guardarlo como saldo a favor.";
+    };
   </script>
   <script id="teclado-celular">
     // Teclado del celular (4-dic-2026): las ventanas miden solo el espacio visible
