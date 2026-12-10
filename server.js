@@ -926,6 +926,8 @@ app.get("/api/kpis", (req, res) => {
   const CORTE_DIAS_URGENTE = 30;
   let montoDebidoUrgente = 0;
   let montoCarteraVieja = 0;
+  let montoSaldoVencido = 0;
+  let montoAnticipoPendiente = 0;
   for (const n of entregadas) {
     const total = typeof n.total === "number" && Number.isFinite(n.total) ? n.total : 0;
     const pagado = typeof n.pagado === "number" && Number.isFinite(n.pagado) ? n.pagado : 0;
@@ -942,6 +944,10 @@ app.get("/api/kpis", (req, res) => {
     }
     const debido = Math.max(obligado - pagado, 0);
     if (debido <= 0) continue;
+    // Categorías excluyentes: al vencer el pago final, todo lo pendiente
+    // cuenta como saldo vencido; el anticipo no se vuelve a sumar.
+    if (dueAt && now >= dueAt) montoSaldoVencido += debido;
+    else montoAnticipoPendiente += debido;
     const antiguedadDias = (now - inicio) / (24 * 60 * 60 * 1000);
     if (antiguedadDias <= CORTE_DIAS_URGENTE) {
       montoDebidoUrgente += debido;
@@ -982,6 +988,8 @@ app.get("/api/kpis", (req, res) => {
     pctCobranzaAbierta,
     montoDebidoUrgente: Number(montoDebidoUrgente.toFixed(2)),
     montoCarteraVieja: Number(montoCarteraVieja.toFixed(2)),
+    montoSaldoVencido: Number(montoSaldoVencido.toFixed(2)),
+    montoAnticipoPendiente: Number(montoAnticipoPendiente.toFixed(2)),
     totalComisiones: Number(totalComisiones.toFixed(2)),
     gastoBonificaciones,
     gastoReposiciones,

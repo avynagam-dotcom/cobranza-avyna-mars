@@ -166,6 +166,10 @@
     .a-atraso .dato { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); font-size: 15px; }
     .a-atraso .dato b { font-size: 18px; color: var(--crema); white-space: nowrap; }
     .a-atraso .dato + .exp { margin-top: 18px; }
+    .a-atraso .dato small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--texto-3); }
+    .a-atraso .antiguedad { margin-top: 20px; }
+    .a-atraso .antiguedad h3 { font-size: 14px; color: var(--texto-2); }
+    .nota-plazos { font-size: 13px; line-height: 1.5; color: var(--texto-3); margin-top: 12px; }
     .anidada { margin-top: 16px; background: var(--panel-2); border-radius: 18px; padding: 16px 18px; }
     .anidada h3 { font-size: 15px; font-weight: 600; color: var(--crema); }
     .costo { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-top: 10px; }
@@ -470,6 +474,7 @@
           <div class="fila"><span class="num" id="kPorCobrar">—</span></div>
           <div class="pila" id="kPila" aria-hidden="true"></div>
           <div class="ley" id="kLey"></div>
+          <p class="nota-plazos">Estos plazos son los del pago final. Un pedido puede estar en plazo y aún deber parte del primer 50% de la entrega.</p>
         </div>
       </section>
 
@@ -524,6 +529,7 @@
           <div class="fila"><span class="m" id="dPor">$0</span><span class="chip rojo" id="dVencChip" hidden></span></div>
           <div class="pila" id="dPila" aria-hidden="true"></div>
           <div class="ley" id="dLey"></div>
+          <p class="nota-plazos">Estos plazos son los del pago final. Un pedido puede estar en plazo y aún deber parte del primer 50% de la entrega.</p>
         </section>
 
         <section class="t a-sem">
@@ -542,9 +548,14 @@
           <div class="enc"><div><h2 id="atrasoTitulo">Atraso en cobranza</h2><p class="sub">Lo que ya debiste cobrar</p></div></div>
           <b class="total-atraso" id="dAtraso">—</b>
           <p class="exp" id="dAtrasoEstado">Pagos vencidos de pedidos entregados.</p>
-          <div class="dato"><span>Hasta 30 días de atraso</span><b id="dUrg">—</b></div>
-          <div class="dato"><span>Más de 30 días de atraso</span><b id="dVieja">—</b></div>
-          <p class="exp">Incluye el primer 50% que no se cobró al entregar y el saldo cuyo plazo ya venció.</p>
+          <div class="dato"><span>Saldo con plazo vencido<small>Ya venció la fecha del pago final.</small></span><b id="dSaldoVencido">—</b></div>
+          <div class="dato"><span>Primer 50% pendiente<small>Debió cobrarse al entregar, aunque el pago final aún no vence.</small></span><b id="dAnticipoPendiente">—</b></div>
+          <p class="exp">Ambos montos suman tu atraso. Ya están incluidos en “Por cobrar”; no son deuda adicional.</p>
+          <div class="antiguedad">
+            <h3>Ese mismo atraso, por antigüedad</h3>
+            <div class="dato"><span>Hasta 30 días</span><b id="dUrg">—</b></div>
+            <div class="dato"><span>Más de 30 días</span><b id="dVieja">—</b></div>
+          </div>
         </section>
 
         <section class="t a-lista">
@@ -917,7 +928,9 @@
         ["Cobranza Global", ((k.pctCobranza || 0) * 100).toFixed(1) + "%"],
         ["Total Cobrado", money(k.totalCobrado || 0)],
         ["Por Cobrar", money(k.totalSaldo || 0)],
-        ["Atraso en cobranza", money((k.montoDebidoUrgente || 0) + (k.montoCarteraVieja || 0))]
+        ["Atraso en cobranza (incluido en Por Cobrar)", money((k.montoDebidoUrgente || 0) + (k.montoCarteraVieja || 0))],
+        ["Saldo con plazo del pago final vencido", money(k.montoSaldoVencido || 0)],
+        ["Primer 50% pendiente; pago final aún en plazo", money(k.montoAnticipoPendiente || 0)]
       ];
 
       doc.autoTable({ startY: 50, head: [['Indicador', 'Valor']], body: summary, theme: 'striped', headStyles: { fillColor: [7, 16, 39] } });
@@ -1339,6 +1352,8 @@
       $("dAtrasoEstado").textContent = atraso > 0
         ? "Este monto ya debió estar cobrado. No incluye pagos que siguen en plazo."
         : "Estás al corriente: no tienes pagos vencidos por cobrar.";
+      $("dSaldoVencido").textContent = money(k.montoSaldoVencido || 0);
+      $("dAnticipoPendiente").textContent = money(k.montoAnticipoPendiente || 0);
       $("dUrg").textContent = money(urg);
       $("dVieja").textContent = money(vieja);
       $("dCom").textContent = money(k.totalComisiones || 0);

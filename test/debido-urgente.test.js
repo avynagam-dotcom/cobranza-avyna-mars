@@ -82,6 +82,11 @@ test("GET /api/kpis expone montoDebidoUrgente y montoCarteraVieja, distinto de p
 
     const kpis = (await request(app).get("/api/kpis")).body;
 
+    assert.strictEqual(kpis.montoSaldoVencido, 3500);
+    assert.strictEqual(kpis.montoAnticipoPendiente, 500);
+    assert.strictEqual(kpis.montoSaldoVencido + kpis.montoAnticipoPendiente,
+      kpis.montoDebidoUrgente + kpis.montoCarteraVieja);
+
     assert.ok(Math.abs(kpis.montoDebidoUrgente - 2500) < 0.01,
       `urgente debe ser $500 (falla primer 50%) + $2000 (vencido reciente) = $2500, salio ${kpis.montoDebidoUrgente}`);
     assert.ok(Math.abs(kpis.montoCarteraVieja - 1500) < 0.01,
@@ -90,6 +95,36 @@ test("GET /api/kpis expone montoDebidoUrgente y montoCarteraVieja, distinto de p
     // El KPI viejo (pctCobranzaAbierta) sigue vivo sin cambios -- no se toca,
     // solo se agregan los nuevos campos aparte.
     assert.ok("pctCobranzaAbierta" in kpis, "pctCobranzaAbierta no se elimino");
+  } finally {
+    cleanupTestServer(tmpDir);
+  }
+});
+
+test("el anticipo parcialmente pagado pasa al saldo vencido sin duplicarse", async () => {
+  const { app, tmpDir } = setupTestServer();
+  try {
+    const dbFile = path.join(process.env.DATA_DIR, "notas.json");
+    const fecha = d => new Date(Date.now() + d * 86400000).toISOString();
+    const nota = { id: "parcial", tipo: "pedido", total: 1000, pagado: 200,
+      deliveredAt: fecha(-10), dueAt: fecha(4) };
+    fs.writeFileSync(dbFile, JSON.stringify([nota]));
+    let k = (await request(app).get("/api/kpis")).body;
+    assert.strictEqual(k.montoAnticipoPendiente, 300);
+    assert.strictEqual(k.montoSaldoVencido, 0);
+    assert.strictEqual(k.totalSaldo, 800);
+
+    nota.dueAt = fecha(-1);
+    fs.writeFileSync(dbFile, JSON.stringify([nota]));
+    k = (await request(app).get("/api/kpis")).body;
+    assert.strictEqual(k.montoAnticipoPendiente, 0);
+    assert.strictEqual(k.montoSaldoVencido, 800);
+    assert.strictEqual(k.montoDebidoUrgente + k.montoCarteraVieja, 800);
+
+    nota.pagado = 1000;
+    fs.writeFileSync(dbFile, JSON.stringify([nota]));
+    k = (await request(app).get("/api/kpis")).body;
+    assert.strictEqual(k.montoAnticipoPendiente, 0);
+    assert.strictEqual(k.montoSaldoVencido, 0);
   } finally {
     cleanupTestServer(tmpDir);
   }

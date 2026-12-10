@@ -1,6 +1,13 @@
 # project_state.md — cobranza-avyna-mars
 > Creado: 2026-05-01 (paridad con backend) | Última actualización: 2026-09-28 (borrar una nota exige quién + por qué)
 
+## 2026-12-10 — Distinguir saldo vencido y anticipo pendiente
+
+A solicitud de Netie, el atraso se desglosa en saldo cuyo pago final venció y parte pendiente del primer 50% en pedidos cuyo pago final aún no vence. Los dos conceptos son excluyentes y suman el mismo atraso ya mostrado; se conserva por separado su desglose por antigüedad. “Por cobrar” aclara en ambas vistas que sus plazos se refieren al pago final. La tarjeta y el PDF explican que el atraso está incluido en el saldo por cobrar.
+
+Validación: 120 pruebas pasan, con regresión de anticipo parcialmente pagado, vencimiento sin doble conteo y liquidación. Revisión en navegador de escritorio y a 390 px sin desbordamiento ni errores. Se mantiene ausente la utilidad.
+
+
 ## 2026-12-10 — Mar ve atraso en cobranza, sin utilidad
 
 Solicitud de Netie: sustituir la utilidad por el atraso de Mar. La tarjeta muestra `montoDebidoUrgente + montoCarteraVieja`, desglosado hasta 30 días y más de 30 días; conserva la regla de anticipo pendiente al entregar y saldo vencido. Sin atraso, indica que está al corriente.
