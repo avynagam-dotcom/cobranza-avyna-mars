@@ -42,7 +42,6 @@ function getAuthUser(req) {
 }
 
 const CARD_FEE_FACTOR = 0.0406; // 3.5% + 16% IVA (3.5 * 1.16 = 4.06%)
-const MARGIN = parseFloat(process.env.MARGIN_PCT || '0.4');
 
 // ----- Paths configuration (Render Persistent Disk Support)
 const ROOT = __dirname;
@@ -859,7 +858,7 @@ app.delete("/api/notas/:id", (req, res) => {
   }
 });
 
-// ----- KPIs globales (SOLO ENTREGADAS) ✅ consistencia y utilidades
+// ----- KPIs de cobranza (SOLO ENTREGADAS). Mar no recibe utilidades.
 app.get("/api/kpis", (req, res) => {
   const now = new Date();
   const notas = loadDB().filter((n) => !n.deletedAt);
@@ -951,11 +950,6 @@ app.get("/api/kpis", (req, res) => {
     }
   }
 
-  // Utilidad NETA (restando comisiones bancarias del margen de utilidad bruta)
-  const utilidadCobradaBruta = totalCobrado * MARGIN;
-  const utilidadCobrada = Math.max(utilidadCobradaBruta - totalComisiones, 0);
-  const utilidadPorCobrar = totalSaldo * MARGIN;
-
   // Gasto real: cuenta desde que se captura la nota — el gasto ya ocurrió al regalar/reponer
   // el producto, no cuando se libera el pedido de origen (decisión Netie 2026-07-12).
   //
@@ -988,8 +982,6 @@ app.get("/api/kpis", (req, res) => {
     pctCobranzaAbierta,
     montoDebidoUrgente: Number(montoDebidoUrgente.toFixed(2)),
     montoCarteraVieja: Number(montoCarteraVieja.toFixed(2)),
-    utilidadCobrada,
-    utilidadPorCobrar,
     totalComisiones: Number(totalComisiones.toFixed(2)),
     gastoBonificaciones,
     gastoReposiciones,

@@ -1,6 +1,15 @@
 # project_state.md — cobranza-avyna-mars
 > Creado: 2026-05-01 (paridad con backend) | Última actualización: 2026-09-28 (borrar una nota exige quién + por qué)
 
+## 2026-12-10 — Mar ve atraso en cobranza, sin utilidad
+
+Solicitud de Netie: sustituir la utilidad por el atraso de Mar. La tarjeta muestra `montoDebidoUrgente + montoCarteraVieja`, desglosado hasta 30 días y más de 30 días; conserva la regla de anticipo pendiente al entregar y saldo vencido. Sin atraso, indica que está al corriente.
+
+Se retiraron utilidad total, anual, pendiente, gráfico y fila del PDF. `/api/kpis` ya no calcula ni entrega utilidad o margen para esta instancia. Los otros tableros no se modificaron.
+
+Validación: 119 pruebas pasan, incluidas dos regresiones de privacidad que fallaban antes del cambio; sintaxis del JavaScript válida y navegador sin errores. Tarjeta verificada con datos sintéticos ($2,400 = $1,500 + $900), revisión de escritorio y ancho de 390 px.
+
+
 ---
 
 ## Sesión 2026-09-28 — Borrar una nota exige quién la borra y por qué (cadena anti-robo)
