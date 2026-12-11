@@ -244,6 +244,7 @@
     .pill-est.entregar { border-color: var(--azul); color: var(--azul); transition: background .2s; }
     .pill-est.entregar:hover { background: rgb(127 178 255 / .1); }
     .vence { font-size: 14px; color: var(--texto-3); margin-top: 4px; }
+    .vence.cobro-hoy, .nota.deb .deb-txt .cobro-hoy { color: var(--texto-2) }
     .vence.mal { color: var(--rojo); }
     .acc { display: flex; gap: 8px; justify-content: flex-end; }
     .pagar { height: 40px; border: 1px solid var(--oro); color: var(--oro); background: none; border-radius: 999px; padding: 0 16px; font-weight: 700; font-size: 14px; transition: background .2s, color .2s; white-space: nowrap; }
@@ -358,6 +359,14 @@
     @media (max-width: 1100px) {
       .rejilla { grid-template-columns: 1fr 1fr; grid-template-areas: "oro atraso" "porc atraso" "sem sem" "lista lista" "deben deben"; }
     }
+    body.v-cobrar :is(#batchPill, .resumen, #zonaPdf, #pickBtn, .miniRow .tags, #vistaLista > .foot) { display: none }
+    body.v-cobrar #vistaLista .barra { grid-template-columns: minmax(0, 1fr) }
+    @media (min-width: 761px) and (max-width: 1080px) {
+      .cab .barra-cab { height: auto; flex-wrap: wrap; padding: 12px 16px; gap: 8px; border-radius: 24px }
+      .marca { margin-right: auto }
+      .seg { flex-basis: 100%; order: 1; justify-content: center }
+      .seg button { padding-inline: 12px }
+    }
     @media (max-width: 760px) {
       body { font-size: 15px; }
       .seg, .cab .redondo { display: none; }
@@ -401,8 +410,8 @@
       main.envoltura { padding-bottom: 110px; }
       .modal.chat-hoja { padding: 0; height: 90vh; height: 90dvh; }
       .solo-esc { display: none !important; }
-      .abajo { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40; background: var(--panel); border: 1px solid var(--linea-2); border-radius: 999px; padding: 6px; }
-      .abajo button { min-height: 52px; border: 0; border-radius: 999px; background: none; color: var(--texto-3); font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+      .abajo { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40; background: var(--panel); border: 1px solid var(--linea-2); border-radius: 999px; padding: 6px; }
+      .abajo button { min-height: 52px; padding-inline: 0; border: 0; border-radius: 999px; background: none; color: var(--texto-3); font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
       .abajo button[aria-selected=true] { background: var(--panel-2); color: var(--oro); }
       .abajo .centro .c { width: 44px; height: 44px; border-radius: 50%; background: var(--oro); color: #0B1535; display: grid; place-items: center; }
       .abajo .centro { gap: 2px; }
@@ -412,6 +421,10 @@
       .aviso { bottom: 100px; }
     }
     @keyframes sube { from { transform: translateY(100%); } }
+    @media (max-width: 400px) {
+      .abajo { left: 6px; right: 6px; padding: 4px; grid-template-columns: 1fr 1fr 1fr .85fr 1.15fr 1fr }
+      .abajo button { font-size: 11px }
+    }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   
     /* Zona visible para arrastrar el PDF (Netie 3-dic-2026: sin clic extra) */
@@ -446,6 +459,7 @@
       <nav class="seg" role="tablist" aria-label="Secciones">
         <button role="tab" id="tabBatch" data-vista="batch" aria-selected="true">Operación Diaria<i id="nBatch">0</i></button>
         <button role="tab" id="tabPend" data-vista="pendientes" aria-selected="false">Quién debe<i id="nPend">0</i></button>
+        <button role="tab" id="tabCobrar" data-vista="cobrar" aria-selected="false">Cobrar Hoy<i id="nCobrar">0</i></button>
         <button role="tab" id="tabCifras" data-vista="cifras" aria-selected="false">Dashboard de Resultados</button>
       </nav>
     </div>
@@ -583,6 +597,7 @@
   <nav class="abajo" aria-label="Navegación">
     <button type="button" data-vista="batch" id="abBatch" aria-selected="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>Operación</button>
     <button type="button" data-vista="pendientes" id="abPend"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>Quién debe</button>
+    <button type="button" data-vista="cobrar" id="abCobrar" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg>Cobrar Hoy</button>
     <button type="button" class="centro" id="subirMovil" aria-label="Subir nota PDF"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 17V5M6 11l6-6 6 6" /></svg></span>Subir nota</button>
     <button type="button" data-vista="cifras" id="abCifras"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Resultados</button>
     <button type="button" id="masBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /></svg>Preguntar</button>
@@ -831,10 +846,10 @@
       avisoTimer = setTimeout(() => a.classList.remove("show"), type === "err" ? 6000 : 2800);
     }
 
-    function money(n) {
+    function money(n, conCentavos = false) {
       if (n == null || Number.isNaN(n)) return "—";
-      const rounded = Math.round(n);
-      return "$" + rounded.toLocaleString("es-MX");
+      const monto = conCentavos ? n : Math.round(n);
+      return "$" + monto.toLocaleString("es-MX", { maximumFractionDigits: 2 });
     }
 
     function escapeHtml(s) {
@@ -1004,30 +1019,61 @@
       return { saldoH, estadoBtn, hint, acc, liq, masBtn };
     }
 
+    const calendarioCobroMX = new Intl.DateTimeFormat("es-MX", {
+      timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit"
+    });
+
+    function fechaCobroMX(fecha) {
+      const { year, month, day } = Object.fromEntries(calendarioCobroMX.formatToParts(fecha)
+        .filter(parte => parte.type !== "literal").map(parte => [parte.type, parte.value]));
+      return `${year}-${month}-${day}`;
+    }
+
+    function notasParaCobrarHoy(notas, ahora = new Date()) {
+      const hoy = fechaCobroMX(ahora);
+      return notas.flatMap(n => {
+        if (!n.deliveredAt || (n.tipo && n.tipo !== "pedido") ||
+            !Number.isFinite(n.total) || !Number.isFinite(n.saldo) || n.saldo <= 0) return [];
+        const fechaVencimiento = new Date(n.dueAt || NaN);
+        const vence = Number.isFinite(fechaVencimiento.getTime()) ? fechaCobroMX(fechaVencimiento) : null;
+        if (vence && vence < hoy) return [];
+        const venceHoy = vence === hoy;
+        const total = Math.round(n.total * 100);
+        const saldo = Math.round(n.saldo * 100);
+        const pagado = total - saldo;
+        const monto = venceHoy ? saldo : Math.round(total / 2) - pagado;
+        if (monto <= 0) return [];
+        return [{ ...n, cobrarHoy: monto / 100, motivoCobro: venceHoy ? "Vence hoy" : "Primer pago pendiente" }];
+      }).sort((a, b) => b.cobrarHoy - a.cobrarHoy);
+    }
+
     function diasVencido(n) { return n.dueAt ? Math.max(1, diasEntre(new Date(n.dueAt), new Date())) : null; }
     function render(list, opts) {
       const readonly = !!(opts && opts.readonly);
       // Quién debe: Cliente / Saldo vencido / Días vencido, sin número de nota (Netie, 3-dic-2026)
       const thead = tbody.previousElementSibling;
       if (!thead.dataset.orig) thead.dataset.orig = thead.innerHTML;
-      thead.innerHTML = opts && opts.deben
-        ? `<tr><th style="width:44%">Cliente</th><th class="der">Saldo vencido</th><th>Días vencido</th><th class="der"><span class="sr">Acción</span></th></tr>`
+      const compacta = opts?.deben || opts?.cobrar;
+      const cobrar = !!opts?.cobrar;
+      thead.innerHTML = compacta
+        ? `<tr><th style="width:44%">Cliente</th><th class="der">${cobrar ? "Por cobrar" : "Saldo vencido"}</th><th>${cobrar ? "Motivo" : "Días vencido"}</th><th class="der"><span class="sr">Acción</span></th></tr>`
         : thead.dataset.orig;
-      if (opts && opts.deben) {
+      if (compacta) {
         if (!list.length) {
-          tbody.innerHTML = `<tr><td class="vacio" colspan="4">Nadie tiene saldo vencido.</td></tr>`;
-          tarjetas.innerHTML = `<div class="nota vacio">Nadie tiene saldo vencido.</div>`;
+          const vacio = cobrar ? (search.value.trim() ? "Ninguna cuenta de Cobrar Hoy coincide con la búsqueda." : "No hay pagos para cobrar hoy.") : "Nadie tiene saldo vencido.";
+          tbody.innerHTML = `<tr><td class="vacio" colspan="4">${vacio}</td></tr>`;
+          tarjetas.innerHTML = `<div class="nota vacio">${vacio}</div>`;
           return;
         }
         const venc = d => d == null ? "Vencido" : `Vencido hace ${d} día${d === 1 ? "" : "s"}`;
         const nom = n => n.cliente || n.originalName || n.filename || "—";
         tbody.innerHTML = list.map(n => `<tr><td><div class="quien" style="align-items:center"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(nom(n)))}</span><div class="cli">${escapeHtml(nom(n))}</div></div></td>
-            <td class="der"><span class="cifra">${money(n.saldo)}</span></td>
-            <td><span class="vence mal" style="margin:0">${venc(diasVencido(n))}</span></td>
+            <td class="der"><span class="cifra">${money(cobrar ? n.cobrarHoy : n.saldo, cobrar)}</span></td>
+            <td><span class="vence ${cobrar ? "cobro-hoy" : "mal"}" style="margin:0">${cobrar ? n.motivoCobro : venc(diasVencido(n))}</span></td>
             <td class="der"><div class="acc"><button type="button" class="pagar" data-pay="${n.id}">Registrar pago</button></div></td></tr>`).join("");
         tarjetas.innerHTML = list.map(n => `<article class="nota deb"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(nom(n)))}</span>
-            <div class="deb-txt"><b>${escapeHtml(nom(n))}</b><small>${venc(diasVencido(n))}</small></div>
-            <div class="deb-der"><span class="cifra">${money(n.saldo)}</span><button type="button" class="pagar" data-pay="${n.id}">Cobrar</button></div></article>`).join("");
+            <div class="deb-txt"><b>${escapeHtml(nom(n))}</b><small class="${cobrar ? "cobro-hoy" : ""}">${cobrar ? n.motivoCobro : venc(diasVencido(n))}</small></div>
+            <div class="deb-der"><span class="cifra">${money(cobrar ? n.cobrarHoy : n.saldo, cobrar)}</span><button type="button" class="pagar" data-pay="${n.id}">Cobrar</button></div></article>`).join("");
         return;
       }
       if (!list || !list.length) {
@@ -1093,7 +1139,7 @@
       }
     }
 
-    const TITULOS = { batch: "Operación Diaria", pendientes: "Quién debe", eliminadas: "Notas eliminadas" };
+    const TITULOS = { batch: "Operación Diaria", pendientes: "Quién debe", cobrar: "Cobrar Hoy", eliminadas: "Notas eliminadas" };
 
     function setView(v) {
       window.__viewMode = v;
@@ -1108,9 +1154,11 @@
     function applyView() {
       const v = window.__viewMode;
       document.body.classList.toggle("v-cifras", v === "cifras");
+      document.body.classList.toggle("v-cobrar", v === "cobrar");
       document.querySelectorAll(".seg [data-vista]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.vista === (v === "eliminadas" ? "batch" : v))));
       $("abBatch").setAttribute("aria-selected", String(v === "batch" || v === "eliminadas"));
       $("abPend").setAttribute("aria-selected", String(v === "pendientes"));
+      $("abCobrar").setAttribute("aria-selected", String(v === "cobrar"));
       $("abCifras").setAttribute("aria-selected", String(v === "cifras"));
       $("h1").innerHTML = v === "cifras" ? `Dashboard de Resultados, <span>Mar</span>` : escapeHtml(TITULOS[v] || "Operación Diaria");
       document.title = (v === "cifras" ? "Dashboard de Resultados" : (TITULOS[v] || "Cobranza")) + " · Cobranza AVYNA - Mar";
@@ -1123,7 +1171,17 @@
       const batchKey = String(window.__batchKey || "");
       const current = all.filter(n => String(n.batchKey || "") === batchKey);
 
+      const porCobrar = notasParaCobrarHoy(all);
+      $("nCobrar").textContent = String(porCobrar.length);
       if (window.__viewMode === "cifras") { paintDash(); return; }
+
+      if (window.__viewMode === "cobrar") {
+        modeHint.textContent = "Pagos que vencen hoy y primeros pagos pendientes.";
+        vencidoBox.classList.remove("show");
+        render(q ? porCobrar.filter(n =>
+          [n.cliente, n.originalName, n.filename].some(texto => (texto || "").toLowerCase().includes(q))) : porCobrar, { cobrar: true });
+        return;
+      }
 
       if (window.__viewMode === "eliminadas") {
         modeHint.textContent = "Mostrando la papelera (solo lectura).";
