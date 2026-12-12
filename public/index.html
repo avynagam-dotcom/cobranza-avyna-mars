@@ -254,32 +254,34 @@
     .vacio { padding: 40px; text-align: center; color: var(--texto-3); }
     .foot { margin-top: 12px; color: var(--texto-3); font-size: 14px; padding-bottom: 40px; }
     .tarjetas { display: none; }
-    .nota { background: var(--panel); border: 1px solid var(--linea); border-radius: 18px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+    .nota { background: var(--panel); border: 1px solid var(--linea); border-radius: 14px; padding: 8px 12px; display: grid; gap: 6px; min-width: 0; }
+    .nota .quien, .nota .cli, .nota .folio { min-width: 0; overflow-wrap: anywhere; }
+    .nota .cli { display: block; }
+    .nota .cli :is(.tipo, .vip) { margin-inline-start: 6px; }
     .mas { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--linea-2); background: none; color: var(--texto-2); display: grid; place-items: center; flex: none; transition: border-color .2s, color .2s; }
     .mas:hover { border-color: var(--oro); color: var(--oro); }
-    /* Nota liquidada compacta (portado del tablero de Netie, 3-dic-2026) */
-    .nota.liq { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; }
-    .nota.liq .quien { flex: 1 1 160px; min-width: 0; align-items: center; }
-    .nota.liq .quien > div { min-width: 0; }
-    .nota.liq .cli { flex-wrap: nowrap; }
-    .nota.liq .cli, .nota.liq .folio { overflow-wrap: anywhere; display: block; }
-    .nota.liq .pill-est { padding: 4px 10px; flex: none; }
+    .nota.liq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .nota.liq .quien { flex: 1 1 160px; display: block; }
+    .nota.liq .estado-liquidado { color: var(--verde); }
     .nota.liq .mas { width: 44px; height: 44px; }
     /* Quién debe en celular: clienta, días vencido, saldo y Cobrar */
-    .nota.deb { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+    .nota.deb { display: flex; align-items: center; gap: 8px; }
     .nota.deb .deb-txt { flex: 1; min-width: 0; }
     .nota.deb .deb-txt b { display: block; color: var(--crema); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
     .nota.deb .deb-txt small { font-size: 14px; color: var(--rojo); }
-    .nota.deb .deb-der { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+    .nota.deb .deb-der { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
     .nota.deb .cifra { font-size: 17px; }
     .nota.deb .pagar { flex: none; height: 44px; padding: 0 16px; }
-    .nota .fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .nota .monto { text-align: right; }
-    .nota .monto .cifra { font-size: 22px; }
+    .nota .fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .nota .monto { flex: none; text-align: right; }
+    .nota .monto .cifra { font-size: 19px; }
     .nota .monto .de { font-size: 14px; color: var(--texto-3); }
-    .nota .acc { justify-content: stretch; }
-    .nota .pagar { flex: 1; height: 44px; }
-    .nota .borrar { width: 44px; height: 44px; }
+    .nota .acciones-nota { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .nota .acciones-nota .pill-est { padding-inline: 8px; gap: 5px; }
+    .nota .acciones-nota .vence { margin-top: 2px; }
+    .nota .acc { gap: 6px; margin-inline-start: auto; }
+    .nota .pagar { height: 44px; padding-inline: 10px; }
+    .nota .borrar { flex: none; width: 44px; height: 44px; }
 
     /* Hojas y modales */
     .overlay { position: fixed; inset: 0; background: rgb(3 7 18 / .72); display: none; z-index: 50; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
@@ -385,6 +387,8 @@
       /* Celular: el buscador va primero, para no bajar con el dedo a buscar una clienta */
       body:not(.v-cifras) #vistaLista { display: flex; flex-direction: column; }
       #vistaLista > .barra { order: -1; margin: 0 0 12px; }
+      #vistaLista.con-busqueda > .tarjetas { order: -1; margin-bottom: 12px; }
+      #vistaLista.con-busqueda > .zona-pdf { display: none; }
       .rejilla { grid-template-columns: 1fr; grid-template-areas: "oro" "porc" "sem" "atraso" "lista" "deben"; gap: 14px; }
       .t { padding: 20px 18px; } .a-oro { padding: 12px; }
       .dorada .n { font-size: 76px; }
@@ -399,7 +403,7 @@
       .a-lista td.e { grid-column: 1; padding-left: 50px; margin-top: 4px; }
       .a-lista td.m { grid-column: 2; grid-row: 1; }
       .barra .btn { display: none; }
-      .tabla { display: none; } .tarjetas { display: grid; gap: 10px; }
+      .tabla { display: none; } .tarjetas { display: grid; gap: 6px; }
       .miniRow { align-items: flex-start; }
       .rescate { padding: 14px 16px; } .rescate .v { font-size: 24px; }
       .overlay { align-items: flex-end; padding: 0; }
@@ -1071,7 +1075,7 @@
             <td class="der"><span class="cifra">${money(cobrar ? n.cobrarHoy : n.saldo, cobrar)}</span></td>
             <td><span class="vence ${cobrar ? "cobro-hoy" : "mal"}" style="margin:0">${cobrar ? n.motivoCobro : venc(diasVencido(n))}</span></td>
             <td class="der"><div class="acc"><button type="button" class="pagar" data-pay="${n.id}">Registrar pago</button></div></td></tr>`).join("");
-        tarjetas.innerHTML = list.map(n => `<article class="nota deb"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(nom(n)))}</span>
+        tarjetas.innerHTML = list.map(n => `<article class="nota deb">
             <div class="deb-txt"><b>${escapeHtml(nom(n))}</b><small class="${cobrar ? "cobro-hoy" : ""}">${cobrar ? n.motivoCobro : venc(diasVencido(n))}</small></div>
             <div class="deb-der"><span class="cifra">${money(cobrar ? n.cobrarHoy : n.saldo, cobrar)}</span><button type="button" class="pagar" data-pay="${n.id}">Cobrar</button></div></article>`).join("");
         return;
@@ -1098,12 +1102,14 @@
 
       tarjetas.innerHTML = list.map(n => {
         const c = celdas(n, readonly);
-        if (c.liq && !readonly) return `<article class="nota liq"><div class="quien"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(n.cliente || n.originalName || n.filename))}</span><div><div class="cli">${nombre(n)}</div><div class="folio">${money(n.total)} · ${sub(n)}</div></div></div><span class="pill-est"><i style="--c:var(--verde)"></i>Liquidado</span>${c.masBtn}</article>`;
+        const cliente = nombre(n);
+        const nota = sub(n);
+        if (c.liq && !readonly) return `<article class="nota liq">
+          <div class="quien"><div class="cli">${cliente}</div><div class="folio"><span class="estado-liquidado">Liquidado</span> · ${money(n.total)} · ${nota}</div></div>${c.masBtn}</article>`;
         return `<article class="nota">
-          <div class="fila"><div class="quien"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(n.cliente || n.originalName || n.filename))}</span><div><div class="cli">${nombre(n)}</div><div class="folio">${sub(n)} · total ${money(n.total)}</div></div></div>
-          <div class="monto">${c.saldoH}<div class="de">saldo</div></div></div>
-          <div class="fila" style="align-items:center"><div>${c.estadoBtn}${c.hint}</div><div class="folio">pagado ${money(n.pagado || 0)}</div></div>
-          ${c.acc}</article>`;
+          <div class="fila"><div class="quien"><div><div class="cli">${cliente}</div><div class="folio">${nota} · Total ${money(n.total)}</div></div></div>
+          <div class="monto">${n.saldoFavor > 0 ? "" : '<span class="de">Saldo </span>'}${c.saldoH}<div class="de">Pagado ${money(n.pagado || 0)}</div></div></div>
+          <div class="acciones-nota"><div>${c.estadoBtn}${n.dueAt ? c.hint : ""}</div>${c.acc}</div></article>`;
       }).join("");
     }
 
@@ -1167,6 +1173,7 @@
     function applyFilter() {
       applyView();
       const q = (search.value || "").trim().toLowerCase();
+      $("vistaLista").classList.toggle("con-busqueda", Boolean(q));
       const all = window.__allNotas || [];
       const batchKey = String(window.__batchKey || "");
       const current = all.filter(n => String(n.batchKey || "") === batchKey);
