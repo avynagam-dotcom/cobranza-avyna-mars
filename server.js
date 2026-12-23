@@ -77,6 +77,7 @@ app.use(
   createAuth({
     dataDir: DATA_DIR,
     allow: require("./auth-allow.json").allow,
+    editTokenHash: require("./auth-allow.json").edicionSha256,
     rpName: "Avyna Cobranza Mars",
     disabled: process.env.AUTH_DISABLED === "1",
   }).middleware

@@ -21,7 +21,7 @@ let dir, clock, auth, app, mails, logs;
 
 const READ_TOKEN = "token-de-lectura-de-prueba-1234567890";
 
-function build({ allow = [MAR, NETIE], disabled = false, noSender = false, readToken = READ_TOKEN } = {}) {
+function build({ allow = [MAR, NETIE], disabled = false, noSender = false, readToken = READ_TOKEN, editTokenHash = "" } = {}) {
   dir = dir || fs.mkdtempSync(path.join(os.tmpdir(), "auth-test-"));
   mails = [];
   logs = [];
@@ -33,6 +33,7 @@ function build({ allow = [MAR, NETIE], disabled = false, noSender = false, readT
     origin: ORIGIN,
     sendMail: noSender ? null : async (m) => mails.push(m),
     readToken,
+    editTokenHash,
     disabled,
     now: () => clock,
     log: (m) => logs.push(m),
@@ -397,4 +398,57 @@ test("token de lectura: no abre las rutas de Face ID ni crea sesión", async () 
   assert.equal(r.status, 403);
   const me = await request(app).get("/auth/me").set("Authorization", `Bearer ${READ_TOKEN}`);
   assert.equal(me.status, 401);
+});
+
+// ---------- Token de edición (Claude corrige notas a petición de Netie)
+
+const EDIT_TOKEN = "token-de-edicion-de-prueba-0987654321";
+const EDIT_HASH = crypto.createHash("sha256").update(EDIT_TOKEN).digest("hex");
+const RUTAS_EDICION = [
+  "/api/entregar",
+  "/api/notas/abc-123/corregir-tipo",
+  "/api/notas/abc-123/corregir-metodo-pago",
+  "/api/notas/abc-123/vincular-origen",
+];
+
+function buildEdicion(editTokenHash = EDIT_HASH) {
+  build({ editTokenHash });
+  app.use((req, res) => res.json({ who: req.authUser }));
+}
+
+test("token de edición: permite corregir notas y deja rastro en el log", async () => {
+  buildEdicion();
+  for (const ruta of RUTAS_EDICION) {
+    const r = await request(app).post(ruta).set("Authorization", `Bearer ${EDIT_TOKEN}`);
+    assert.equal(r.status, 200, ruta);
+    assert.equal(r.body.who, "edicion-claude");
+    assert.ok(logs.some((l) => l.includes("edicion-claude") && l.includes(ruta)), `sin rastro de ${ruta}`);
+  }
+  assert.ok(!logs.join("\n").includes(EDIT_TOKEN));
+});
+
+test("token de edición: no paga, no borra, no sube, no cierra ni lee → 401", async () => {
+  buildEdicion();
+  for (const [m, ruta] of [
+    ["post", "/api/pago"],
+    ["post", "/api/upload"],
+    ["post", "/api/closing/start"],
+    ["delete", "/api/notas/abc-123"],
+    ["delete", "/api/notas/abc-123/corregir-tipo"],
+    ["post", "/api/notas/abc-123/corregir-tipo/otra"],
+    ["get", "/api/notas"],
+  ]) {
+    const r = await request(app)[m](ruta).set("Authorization", `Bearer ${EDIT_TOKEN}`);
+    assert.equal(r.status, 401, `${m} ${ruta}`);
+  }
+});
+
+test("token de edición: token incorrecto, el de lectura o sin configurar → 401", async () => {
+  buildEdicion();
+  for (const bad of ["otro", READ_TOKEN, EDIT_HASH, `${EDIT_TOKEN}x`]) {
+    const r = await request(app).post(RUTAS_EDICION[1]).set("Authorization", `Bearer ${bad}`);
+    assert.equal(r.status, 401);
+  }
+  buildEdicion("");
+  assert.equal((await request(app).post(RUTAS_EDICION[1]).set("Authorization", `Bearer ${EDIT_TOKEN}`)).status, 401);
 });

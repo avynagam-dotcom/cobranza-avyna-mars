@@ -25,6 +25,7 @@ const CODE_MS = 15 * 60 * 1000;
 const CODE_MAX_FAILS = 5;
 const CODE_MIN_GAP_MS = 60 * 1000;
 const CODE_MAX_PER_HOUR = 5;
+const EDICION_RUTAS = /^\/api\/(entregar|notas\/[\w-]+\/(corregir-tipo|corregir-metodo-pago|vincular-origen))$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const sha256 = (v) => crypto.createHash("sha256").update(v).digest();
@@ -73,6 +74,9 @@ function createAuth(opts) {
   // Token de solo lectura (LECTURA_TOKEN en el entorno): deja que las herramientas
   // de Claude consulten el tablero (GET) para conciliar. Nunca escribe.
   const readToken = opts.readToken !== undefined ? opts.readToken : process.env.LECTURA_TOKEN || "";
+  // Token de edición de Claude: solo corrige notas (EDICION_RUTAS). No registra pagos,
+  // no borra y no sube. En el repo vive únicamente su huella SHA-256 (auth-allow.json).
+  const editTokenHash = String(opts.editTokenHash || "");
   const file = path.join(dataDir, "auth.json");
   const loginHtml = fs.readFileSync(path.join(__dirname, "auth-login.html"), "utf8");
 
@@ -348,6 +352,14 @@ function createAuth(opts) {
       const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ""));
       if (m && sameString(sha256(m[1]).toString("hex"), sha256(readToken).toString("hex"))) {
         req.authUser = "lectura-claude";
+        return next();
+      }
+    }
+    if (editTokenHash && req.method === "POST" && EDICION_RUTAS.test(req.path)) {
+      const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ""));
+      if (m && sameString(sha256(m[1]).toString("hex"), editTokenHash)) {
+        req.authUser = "edicion-claude";
+        log(`[AUTH] edicion-claude POST ${req.path}`);
         return next();
       }
     }
