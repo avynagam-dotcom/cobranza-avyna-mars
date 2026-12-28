@@ -28,3 +28,38 @@ test("un PDF soltado fuera de la ventana espera a que se elija el tipo", () => {
   assert.match(html, /t === "drop" && e\.dataTransfer && e\.dataTransfer\.files\[0\]\) esperarTipo\(/);
   assert.match(html, /id="upPendBtn"/);
 });
+
+test("la subida desde el selector móvil solo confirma éxito con cliente y total, muestra error y conserva el diálogo si falta alguno", async () => {
+  const vm = require("node:vm");
+  const code = html.slice(html.indexOf("    async function uploadFile(file)"), html.indexOf("    // Hojas"));
+  assert.ok(code.includes("fetch(\"/api/upload\""));
+  const run = async (response) => {
+    const calls = [];
+    const field = () => ({ value: "", style: {} });
+    const tipoNotaSelect = { value: "pedido" };
+    const ctx = {
+      tipoNotaSelect,
+      justificacionInput: field(),
+      notaOrigenIdInput: field(),
+      hintPrecioTipo: field(),
+      origenPicker: { resolveId: () => "" },
+      FormData: class { append(k, v) { calls.push(["append", k, v]); } },
+      fetch: async () => ({ json: async () => response }),
+      setMsg: (type, value) => calls.push(["msg", type, value]),
+      closeUp: () => calls.push(["close"]),
+      refreshList: async () => calls.push(["refresh"]),
+    };
+    vm.createContext(ctx);
+    await vm.runInContext(code + '\n uploadFile("archivo.pdf")', ctx);
+    return calls;
+  };
+  const oldInvalid = await run({ ok: true, nota: { cliente: null, total: null } });
+  assert.ok(oldInvalid.some(([tag, type, msg]) => tag === "msg" && type === "err" && /cliente y total/.test(msg)));
+  assert.ok(!oldInvalid.some(([tag]) => tag === "close"));
+  const rejected = await run({ ok: false, message: "No pude leer cliente y total en el PDF." });
+  assert.ok(rejected.some(([tag, type, msg]) => tag === "msg" && type === "err" && /cliente y total/.test(msg)));
+  assert.ok(!rejected.some(([tag]) => tag === "close"));
+  const valid = await run({ ok: true, nota: { cliente: "Cliente Prueba", total: 0 } });
+  assert.ok(valid.some(([tag, type]) => tag === "msg" && type === "ok"));
+  assert.ok(valid.some(([tag]) => tag === "close"));
+});
