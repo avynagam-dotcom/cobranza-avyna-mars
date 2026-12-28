@@ -1540,8 +1540,8 @@
         return;
       }
 
-      if (j && j.ok && j.nota && j.nota.cliente && Number.isFinite(j.nota.total)) {
-        setMsg("ok", "Nota registrada con cliente y total");
+      if (j && j.ok) {
+        setMsg("ok", "PDF recibido correctamente");
         tipoNotaSelect.value = "pedido";
         justificacionInput.value = "";
         notaOrigenIdInput.value = "";
@@ -1551,7 +1551,6 @@
         closeUp();
       } else {
         if (j && j.duplicate) setMsg("err", "Nota duplicada");
-        else if (j && j.ok) setMsg("err", "No se pudo identificar el cliente y total de la nota; revisa el PDF.");
         else setMsg("err", (j && j.message) ? j.message : "Error al subir PDF");
       }
 

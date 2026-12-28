@@ -4,7 +4,6 @@ const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 const { extractTextFromPdf } = require("./extractTextFromPdf");
-const { extractClienteFromText, extractTotalFromText } = require("./utils/parse-note-text");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -212,6 +211,106 @@ function iso(d) {
   return d ? new Date(d).toISOString() : null;
 }
 
+// ----- Extraction helpers
+function parseMoney(raw) {
+  if (!raw) return null;
+  const s = String(raw).replace(/\s/g, "");
+
+  const lastDot = s.lastIndexOf(".");
+  const lastComma = s.lastIndexOf(",");
+  const decPos = Math.max(lastDot, lastComma);
+
+  let normalized;
+  if (decPos === -1) {
+    normalized = s.replace(/[^\d]/g, "");
+  } else {
+    const intPart = s.slice(0, decPos).replace(/[^\d]/g, "");
+    const decPart = s.slice(decPos + 1).replace(/[^\d]/g, "").slice(0, 2);
+    normalized = `${intPart}.${decPart}`;
+  }
+
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
+}
+
+function extractTotalFromText(text) {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  // líneas con TOTAL pero NO SUBTOTAL
+  const totalLines = lines
+    .filter((l) => /total/i.test(l))
+    .filter((l) => !/sub\s*total/i.test(l));
+
+  const patterns = [
+    /(TOTAL\s*A\s*PAGAR)\s*[:\-]?\s*\$?\s*([0-9][0-9.,\s]*)/i,
+    /(IMPORTE\s*TOTAL)\s*[:\-]?\s*\$?\s*([0-9][0-9.,\s]*)/i,
+    /(^|\b)(TOTAL)\s*[:\-]?\s*\$?\s*([0-9][0-9.,\s]*)/i,
+  ];
+
+  let candidates = [];
+
+  for (const l of totalLines) {
+    for (const p of patterns) {
+      const m = l.match(p);
+      if (m) {
+        const moneyStr = m[m.length - 1];
+        const val = parseMoney(moneyStr);
+        if (val != null) candidates.push(val);
+      }
+    }
+  }
+
+  // fallback: todo el texto (última ocurrencia)
+  if (candidates.length === 0) {
+    for (const p of patterns) {
+      const all = [...text.matchAll(p)];
+      if (all.length) {
+        const last = all[all.length - 1];
+        const moneyStr = last[last.length - 1];
+        const val = parseMoney(moneyStr);
+        if (val != null) candidates.push(val);
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  return Math.max(...candidates);
+}
+
+function extractClienteFromText(text) {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  const sameLine = [
+    /(CLIENTE)\s*[:\-]\s*(.+)$/i,
+    /(NOMBRE)\s*[:\-]\s*(.+)$/i,
+    /(RAZ[ÓO]N\s+SOCIAL)\s*[:\-]\s*(.+)$/i,
+  ];
+  for (const l of lines) {
+    for (const p of sameLine) {
+      const m = l.match(p);
+      if (m && m[2]) {
+        const v = m[2].trim();
+        if (v && v.length >= 3) return v;
+      }
+    }
+  }
+
+  const nextLineLabels = [/^CLIENTE$/i, /^NOMBRE$/i, /^RAZ[ÓO]N\s+SOCIAL$/i];
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (nextLineLabels.some((rx) => rx.test(lines[i]))) {
+      const v = (lines[i + 1] || "").trim();
+      if (v && v.length >= 3 && !/^(RFC|FECHA|FOLIO|TOTAL|SUBTOTAL)$/i.test(v)) return v;
+    }
+  }
+
+  for (const l of lines) {
+    const m = l.match(/^(\d{4,})\s*[-–—]\s*(.+)$/);
+    if (m && m[2]) return `${m[1]} - ${m[2].trim()}`;
+  }
+
+  return null;
+}
+
 // ----- Crédito (estado en TIEMPO REAL)
 function computeCredito(nota, now = new Date()) {
   const deliveredAt = nota.deliveredAt ? new Date(nota.deliveredAt) : null;
@@ -382,35 +481,19 @@ app.post("/api/upload", upload.single("pdf"), async (req, res) => {
         String(n.originalName || "").toLowerCase() === String(originalName).toLowerCase()
     );
 
-    if (existingIdx !== -1 && notas[existingIdx].deliveredAt) {
-      return res.json({ ok: false, duplicate: true, message: "Nota duplicada (ya entregada)" });
-    }
-
     // Parse PDF (siempre parseamos porque para sustituir necesitamos nuevo total/cliente)
-    let text;
-    try {
-      text = (await extractTextFromPdf(req.file.buffer)) || "";
-    } catch (e) {
-      console.warn("PDF no legible:", e.message);
-      return res.status(422).json({
-        ok: false,
-        message: "No pude leer el PDF. Descarga de nuevo la nota original de AVYNA e inténtalo otra vez."
-      });
-    }
+    const text = (await extractTextFromPdf(req.file.buffer)) || "";
     const cliente = extractClienteFromText(text) || null;
     const total = extractTotalFromText(text);
-    // No crear una nota sin datos de cobranza ni sobrescribir una nota buena
-    // con un PDF ilegible. Cero es un total válido; null/NaN no lo son.
-    if (!cliente || typeof total !== "number" || !Number.isFinite(total)) {
-      return res.status(422).json({
-        ok: false,
-        message: "No pude leer cliente y total en el PDF. Descarga de nuevo la nota original de AVYNA e inténtalo otra vez."
-      });
-    }
     const uploadedAt = new Date().toISOString();
 
     if (existingIdx !== -1) {
       const ex = notas[existingIdx];
+
+      // Si ya está entregada: NO se sustituye
+      if (ex.deliveredAt) {
+        return res.json({ ok: false, duplicate: true, message: "Nota duplicada (ya entregada)" });
+      }
 
       // ✅ Sustituir (pre-entrega)
       // Mantener: id, pagado, deliveredAt(null), dueAt(null), firstPaymentAt, batchKey

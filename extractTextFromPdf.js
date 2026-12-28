@@ -16,40 +16,26 @@ async function extractTextFromPdf(buffer) {
     disableFontFace: true,
   });
 
-  try {
-    const pdfDocument = await loadingTask.promise;
-    const pageTexts = [];
+  const pdfDocument = await loadingTask.promise;
+  const pageTexts = [];
 
-    for (let pageNum = 1; pageNum <= pdfDocument.numPages; pageNum++) {
-      const page = await pdfDocument.getPage(pageNum);
-      const textContent = await page.getTextContent();
-      // AVYNA puede dibujar primero todas las etiquetas del formulario y después
-      // los valores. El orden del stream (y hasEOL) no representa el orden
-      // visual. Reunimos renglones por altura y luego ordenamos por coordenada X.
-      // Los valores de AVYNA tienen ligeros desfases de baseline (< 2 puntos).
-      const items = textContent.items
-        .filter(item => typeof item.str === "string" && item.str.trim())
-        .sort((a, b) => b.transform[5] - a.transform[5]);
-      const rows = [];
-      for (const item of items) {
-        const y = item.transform[5];
-        const row = rows[rows.length - 1];
-        if (row && Math.abs(row.y - y) <= 2) {
-          row.items.push(item);
-        } else {
-          rows.push({ y, items: [item] });
-        }
-      }
-      pageTexts.push(rows.map(row => row.items
-        .sort((a, b) => a.transform[4] - b.transform[4])
-        .map(item => item.str.trim())
-        .join(" ")).join("\n"));
+  for (let pageNum = 1; pageNum <= pdfDocument.numPages; pageNum++) {
+    const page = await pdfDocument.getPage(pageNum);
+    const textContent = await page.getTextContent();
+    // pdfjs marca fin de línea real con hasEOL — sin esto, "CLIENTE: X" y
+    // "TOTAL: Y" en líneas separadas del PDF se pegan en un solo renglón y
+    // rompen las regex de extractClienteFromText/extractTotalFromText que
+    // dependen de split por línea.
+    let pageText = "";
+    for (const item of textContent.items) {
+      pageText += item.str + (item.hasEOL ? "\n" : " ");
     }
-
-    return pageTexts.join("\n");
-  } finally {
-    await loadingTask.destroy();
+    pageTexts.push(pageText);
   }
+
+  await loadingTask.destroy();
+
+  return pageTexts.join("\n");
 }
 
 module.exports = { extractTextFromPdf };
