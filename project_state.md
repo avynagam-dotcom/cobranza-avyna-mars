@@ -9,7 +9,7 @@
 
 **Prueba y versión:** sobre `origin/main` del 28-dic-2026, tres casos sintéticos verifican orden entre categorías y dentro de ellas, vencimiento de hoy con abono parcial y exclusión de notas no cobrables. Suites completas: backend 120/120, Mars 128/128, Operado 67/67. Repetir si cambia el cálculo de primer pago, la fecha local o la vista Cobrar Hoy. Criterio común aplicado: orden explícito antes del monto, sin necesidad de trasladar datos reales.
 
-**Relevo:** código y pruebas locales en `codex/prioridad-cobrar-hoy-20261228`. Falta publicación por la ruta autorizada de Avyna y comprobación en los tres tableros en producción. No atribuir esa comprobación a las pruebas locales.
+**Relevo:** `main` publicado en los tres repositorios: backend `981f152`, Mars `67f79ed`, Operado `a75306a`, confirmados por `git ls-remote`. En el tablero de Netie, tras recargar, el código nuevo apareció y las primeras diez filas visibles dijeron “Vence hoy”, seguidas de “Primer pago pendiente”. Mars y Operado redirigieron al inicio de sesión; queda comprobar su orden dentro de una sesión autorizada. No atribuir esa comprobación a las pruebas locales.
 
 ---
 
