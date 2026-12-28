@@ -1,5 +1,23 @@
 # project_state.md — cobranza-avyna-mars
-> Creado: 2026-05-01 (paridad con backend) | Última actualización: 2026-09-28 (borrar una nota exige quién + por qué)
+> Creado: 2026-05-01 (paridad con backend) | Última actualización: 2026-12-28 (prioridad de Cobrar Hoy)
+
+## 2026-12-28 — Prioridad de Cobrar Hoy
+
+**Pedido de Netie:** al abrir “Cobrar Hoy”, mostrar primero lo que vence hoy; después los pedidos sin ningún abono del primer pago; al final los que ya tienen un abono parcial del primer pago. Dentro de cada grupo, mayor importe por cobrar primero.
+
+**Aplicación:** la prioridad se calcula sobre la fecha de vencimiento en Ciudad de México y los centavos ya calculados para cada nota. En Mars y Operado, las notas con abono parcial ahora muestran el monto abonado y lo que falta para completar el primer pago, igual que en el tablero de Netie. No cambia el saldo ni el registro de pagos.
+
+**Prueba y versión:** sobre `origin/main` del 28-dic-2026, tres casos sintéticos verifican orden entre categorías y dentro de ellas, vencimiento de hoy con abono parcial y exclusión de notas no cobrables. Suites completas: backend 120/120, Mars 128/128, Operado 67/67. Repetir si cambia el cálculo de primer pago, la fecha local o la vista Cobrar Hoy. Criterio común aplicado: orden explícito antes del monto, sin necesidad de trasladar datos reales.
+
+**Relevo:** código y pruebas locales en `codex/prioridad-cobrar-hoy-20261228`. Falta publicación por la ruta autorizada de Avyna y comprobación en los tres tableros en producción. No atribuir esa comprobación a las pruebas locales.
+
+---
+
+## 2026-12-28 — Publicación de Avyna desde Codex o Claude
+
+Netie corrigió la regla antigua: Antigravity no forma parte del flujo vigente. Codex o Claude pueden publicar con una identidad GitHub autorizada para Avyna, siguiendo las revisiones y verificaciones del encargo. Las referencias a Antigravity más abajo son históricas y no instruyen el trabajo actual.
+
+---
 
 ## 2026-12-10 — Distinguir saldo vencido y anticipo pendiente
 
@@ -162,7 +180,7 @@ Clon del sistema **cobranza-avyna-backend**, creado para la operación Mars de A
 
 ## Próximos pasos
 
-1. **Push a GitHub (Antigravity):** `git push origin main` — commits pendientes: `ed794ac`, `27dae0c`
+1. **Registro histórico (sustituido el 28-dic-2026):** el push desde Antigravity de `ed794ac` y `27dae0c` era un pendiente de 2026-05-01; comprobar GitHub antes de actuar.
 2. **Verificar en producción:** "Ver quién falta", cuadrito rojo, KPIs en iPhone
 
 ---
@@ -220,4 +238,4 @@ public/                 ← Frontend estático
 
 - Mismo patrón de persistencia que backend (Persistent Disk + R2).
 - Backend fue la base. Mantener paridad con backend y operado.
-- Push siempre desde Antigravity (credenciales Avyna, no LDS).
+- Publicar desde Codex o Claude con identidad GitHub autorizada para Avyna; la exigencia anterior de Antigravity quedó sustituida el 28-dic-2026.
