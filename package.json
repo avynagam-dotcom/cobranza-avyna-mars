@@ -16,7 +16,8 @@
     "express": "^4.19.2",
     "multer": "^1.4.5-lts.1",
     "node-cron": "^4.2.1",
-    "pdfjs-dist": "^6.1.200"
+    "pdfjs-dist": "^6.1.200",
+    "web-push": "3.6.7"
   },
   "devDependencies": {
     "supertest": "^7.2.2"

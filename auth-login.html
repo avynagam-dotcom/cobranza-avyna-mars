@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es-MX">
 <head>
+  <link rel="manifest" href="/auth/bonos/manifest.webmanifest">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -149,7 +150,7 @@
     return "Algo falló. Intenta de nuevo.";
   }
 
-  function goHome() { location.replace("/"); }
+  function goHome() { location.replace((location.pathname === "/bonos" || location.search === "?bonos=1") ? "/bonos" : "/"); }
 
   function afterLogin() {
     platformAvailable().then(function (ok) {

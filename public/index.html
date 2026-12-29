@@ -8,6 +8,7 @@
   <title>Cobranza AVYNA - Mar</title>
 
   <link rel="icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/auth/bonos/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -445,6 +446,12 @@
     .zona-pdf svg { color: var(--oro); flex: none }
     .zona-pdf:hover, .zona-pdf.drag, body.arrastre .zona-pdf { border-color: var(--oro); background: rgb(240 200 91 / .10) }
     .zona-pdf:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px }
+
+    .enlace-bono{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:44px;margin-left:auto;color:var(--oro);font-weight:700;font-size:15px;padding:0 14px;border:1px solid var(--linea-2);border-radius:24px;background:var(--panel-2)}
+    .enlace-bono:focus-visible,.enlace-bono:hover{border-color:var(--oro)}
+    @media(max-width:1250px){.cab .marca b{display:none}.cab .seg button{padding-inline:10px}}
+    @media(max-width:940px){.cab .marca svg{width:clamp(94px,31vw,155px);height:auto}.cab .enlace-bono{padding-inline:12px;font-size:14px}}
+    @media(min-width:761px) and (max-width:990px){.cab .barra,.cab .barra-cab{flex-wrap:wrap;height:auto;padding:12px 16px;border-radius:24px;gap:8px}.cab .seg{order:1;flex-basis:100%;justify-content:center}}
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
@@ -467,6 +474,7 @@
   <header class="cab envoltura">
     <div class="barra-cab">
       <div class="marca"><svg viewBox="0 0 427.5 37.5" role="img" aria-label="Avyna"><use href="#logoAvyna" /></svg><b>Cobranza</b></div>
+      <a class="enlace-bono" href="/bonos">Mi bono</a>
       <nav class="seg" role="tablist" aria-label="Secciones">
         <button role="tab" id="tabBatch" data-vista="batch" aria-selected="true">Operación Diaria<i id="nBatch">0</i></button>
         <button role="tab" id="tabPend" data-vista="pendientes" aria-selected="false">Quién debe<i id="nPend">0</i></button>

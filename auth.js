@@ -364,7 +364,7 @@ function createAuth(opts) {
       }
     }
     if (req.method === "GET" && req.path === "/apple-touch-icon.png") return next();
-    if (req.method === "GET" && (req.path === "/" || req.path === "/index.html")) {
+    if (req.method === "GET" && (req.path === "/" || req.path === "/index.html" || req.path === "/bonos")) {
       return res.type("html").send(loginHtml);
     }
     res.status(401).json({ error: "Inicia sesión" });

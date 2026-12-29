@@ -1,0 +1,17 @@
+{
+  "name": "Avyna Cobranza Mar",
+  "short_name": "Avyna Mar",
+  "start_url": "/",
+  "scope": "/",
+  "id": "/",
+  "display": "standalone",
+  "theme_color": "#071027",
+  "background_color": "#071027",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}

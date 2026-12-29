@@ -9,6 +9,12 @@ const path = require("path");
 const crypto = require("crypto");
 
 const app = express();
+app.use('/auth/bonos/coach', express.json({limit:'1mb'}));
+// El webhook verifica la firma del Coach. Las vistas requieren la sesión del tablero.
+const rutasBonos = require('express').Router();
+const entradaBonos = require('express').Router();
+app.use(entradaBonos);
+
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
@@ -407,6 +413,10 @@ const upload = multer({
 });
 
 // ----- Static
+require('./bonos/router').instalar(rutasBonos, {
+  entrada: entradaBonos, dir:DATA_DIR, role:'mar', leer:()=>loadDB().filter(n=>!n.deletedAt)
+});
+app.use(rutasBonos);
 app.use(express.static(PUBLIC_DIR));
 
 // ----- API: listar notas
