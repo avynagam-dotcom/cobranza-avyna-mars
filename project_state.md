@@ -1,5 +1,15 @@
 # project_state.md — cobranza-avyna-mars
-> Creado: 2026-05-01 (paridad con backend) | Última actualización: 2026-12-28 (prioridad de Cobrar Hoy)
+> Creado: 2026-05-01 (paridad con backend) | Última actualización: 2026-12-28 (bonificaciones sin cobro)
+
+## 2026-12-28 — Bonificaciones promocionales sin cobro
+
+**Decisión:** el valor impreso en una bonificación o reposición representa producto regalado, no deuda del cliente. Su saldo cobrable es $0 desde la captura; no se registra un pago ficticio. Antes de la entrega física queda pendiente de entrega; al confirmarla pasa a «Liquidado». Pagar el pedido de origen o vincularlo no acredita por sí solo la entrega del regalo.
+
+**Aplicación:** `server.js` calcula saldo cobrable cero, rechaza pagos en esos tipos y deja la entrega a `/api/entregar`; `public/index.html` muestra «Sin cobro» y retira las acciones de pago, incluida la reapertura. El total documental y el gasto de bonificaciones siguen siendo visibles. Regla de negocio determinista en el sistema (marco LDS M1); casos sintéticos de captura, pago, vínculo y entrega en `test/liquidacion-diferida.test.js` (M2, DECIDIR-01 v1 para estados de interfaz).
+
+**Prueba y relevo:** sobre `origin/main` `61b6d40` confirmado por `git ls-remote`, `npm test` 129/129 y `git diff --check` sin errores. Reutilizar para notas promocionales sin pago; repetir si cambia la clasificación, el vínculo al pedido, la entrega o la pantalla de cobro. Pendiente: confirmar entrega física de los casos reportados y verificar la pantalla y datos de producción tras publicar. No se alteraron registros reales en esta prueba.
+
+---
 
 ## 2026-12-28 — Prioridad de Cobrar Hoy
 

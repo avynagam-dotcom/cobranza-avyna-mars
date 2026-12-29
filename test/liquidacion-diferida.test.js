@@ -16,6 +16,27 @@ async function crearNota(app, overrides = {}) {
   return res.body.nota;
 }
 
+test("una bonificación pendiente y entregada tiene saldo cobrable cero y rechaza pagos", async () => {
+  const { app, tmpDir, setPdfText } = setupTestServer({ pdfText: "CLIENTE: Ana Test\nTOTAL: 1000.00" });
+  try {
+    const pedido = await crearNota(app);
+    setPdfText("CLIENTE: Ana Test\nTOTAL: 200.00");
+    const bonif = await crearNota(app, { tipo: "bonificacion", justificacion: "promoción", notaOrigenId: pedido.id });
+    assert.strictEqual(bonif.saldo, 0);
+    assert.strictEqual(bonif.pagado, 0);
+    assert.strictEqual(bonif.statusCredito, "PENDIENTE_LIQUIDACION_ORIGEN");
+
+    const pago = await request(app).post("/api/pago").send({ id: bonif.id, monto: 200, metodo: "efectivo" });
+    assert.strictEqual(pago.status, 400);
+    const entrega = await request(app).post("/api/entregar").send({ id: bonif.id });
+    assert.strictEqual(entrega.body.nota.saldo, 0);
+    assert.strictEqual(entrega.body.nota.pagado, 0);
+    assert.strictEqual(entrega.body.nota.statusCredito, "LIQUIDADO");
+  } finally {
+    cleanupTestServer(tmpDir);
+  }
+});
+
 test("POST /api/entregar permite marcar bonificación/reposición como entregada manualmente (decisión Netie 2026-07-12: necesita saber si el regalo se entregó físicamente, no depender solo de la liberación automática)", async () => {
   const { app, tmpDir, setPdfText } = setupTestServer({ pdfText: "CLIENTE: Ana Test\nTOTAL: 1000.00" });
   try {
@@ -37,7 +58,7 @@ test("POST /api/entregar permite marcar bonificación/reposición como entregada
   }
 });
 
-test("liquidar el pedido de origen al 100% libera automáticamente su bonificación asociada", async () => {
+test("liquidar el pedido de origen no registra la entrega física de la bonificación", async () => {
   const { app, tmpDir, setPdfText } = setupTestServer({ pdfText: "CLIENTE: Ana Test\nTOTAL: 1000.00" });
   try {
     const pedido = await crearNota(app);
@@ -60,12 +81,13 @@ test("liquidar el pedido de origen al 100% libera automáticamente su bonificaci
     b = listado.find((n) => n.id === bonif.id);
     assert.strictEqual(b.deliveredAt, null, "no debe liberarse con pago parcial");
 
-    // Pago que completa el saldo (500 restantes) SÍ debe liberar la bonificación
+    // El pago restante salda el pedido, pero no acredita la entrega del regalo.
     await request(app).post("/api/pago").send({ id: pedido.id, monto: 500, metodo: "EFECTIVO" });
     listado = (await request(app).get("/api/notas")).body.notas;
     b = listado.find((n) => n.id === bonif.id);
-    assert.ok(b.deliveredAt, "debe liberarse automáticamente al saldar el pedido de origen");
-    assert.notStrictEqual(b.statusCredito, "PENDIENTE_LIQUIDACION_ORIGEN");
+    assert.strictEqual(b.deliveredAt, null);
+    assert.strictEqual(b.saldo, 0);
+    assert.strictEqual(b.statusCredito, "PENDIENTE_LIQUIDACION_ORIGEN");
   } finally {
     cleanupTestServer(tmpDir);
   }
@@ -83,6 +105,7 @@ test("bonificación/reposición liberada nunca muestra estado de cobranza real (
     });
 
     await request(app).post("/api/pago").send({ id: pedido.id, monto: 1000, metodo: "EFECTIVO" });
+    await request(app).post("/api/entregar").send({ id: bonif.id });
 
     const listado = (await request(app).get("/api/notas")).body.notas;
     const b = listado.find((n) => n.id === bonif.id);
@@ -93,7 +116,7 @@ test("bonificación/reposición liberada nunca muestra estado de cobranza real (
   }
 });
 
-test("POST /api/notas/:id/vincular-origen vincula una bonificación sin notaOrigenId y la libera si el origen ya está liquidado", async () => {
+test("POST /api/notas/:id/vincular-origen no registra entrega física aunque el origen esté liquidado", async () => {
   const { app, tmpDir, setPdfText } = setupTestServer({ pdfText: "CLIENTE: Ana Test\nTOTAL: 1000.00" });
   try {
     const pedido = await crearNota(app);
@@ -109,7 +132,8 @@ test("POST /api/notas/:id/vincular-origen vincula una bonificación sin notaOrig
 
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.body.nota.notaOrigenId, pedido.id);
-    assert.ok(res.body.nota.deliveredAt, "debe liberarse de inmediato porque el origen ya estaba en saldo 0");
+    assert.strictEqual(res.body.nota.deliveredAt, null);
+    assert.strictEqual(res.body.nota.saldo, 0);
   } finally {
     cleanupTestServer(tmpDir);
   }

@@ -986,7 +986,7 @@
       if (s === "POR_VENCER") return { text: "Por vencer", c: "var(--oro)", clickable: false };
       if (s === "EN_PLAZO") return { text: "En plazo", c: "var(--verde)", clickable: false };
       if (s === "PENDIENTE_LIQUIDACION_ORIGEN") {
-        return { text: n.tipo === "reposicion" ? "Reposición pendiente" : "Bonificación pendiente", c: "var(--oro)", clickable: true };
+        return { text: n.tipo === "reposicion" ? "Reposición pendiente de entrega" : "Bonificación pendiente de entrega", c: "var(--oro)", clickable: true };
       }
       return { text: "Pre-entrega", c: "var(--azul)", clickable: true, pre: true };
     }
@@ -1013,7 +1013,7 @@
       const saldoFavor = Number(n.saldoFavor) || 0;
       const saldoH = saldoFavor > 0
         ? `<span class="saldo-f">+${money(saldoFavor)}<small>Saldo a favor</small></span>`
-        : `<span class="cifra">${money(n.saldo)}</span>`;
+        : `<span class="cifra">${money(n.saldo)}${n.tipo && n.tipo !== "pedido" ? "<small>Sin cobro</small>" : ""}</span>`;
       const estadoBtn = clickable
         ? `<button type="button" class="pill-est entregar" data-ent="${n.id}"><i style="--c:${st.c}"></i>${st.pre ? "Marcar entregado" : escapeHtml(st.text)}</button>`
         : `<span class="pill-est"><i style="--c:${st.c}"></i>${escapeHtml(st.text)}</span>`;
@@ -1026,6 +1026,7 @@
       const acc = readonly
         ? `<div class="folio">${n.deletedAt ? new Date(n.deletedAt).toLocaleString("es-MX") : ""}${n.deletedBy ? `<br>Borró ${escapeHtml(n.deletedBy)}${n.deleteReason ? ": " + escapeHtml(n.deleteReason) : ""}` : ""}</div>`
         : liq ? `<div class="acc">${masBtn}</div>`
+        : n.tipo && n.tipo !== "pedido" ? `<div class="acc"><button type="button" class="borrar" data-del="${n.id}" aria-label="Eliminar nota de ${escapeHtml(n.cliente || "")}">${xIcon}</button></div>`
         : `<div class="acc"><button type="button" class="pagar" data-pay="${n.id}">Registrar pago</button><button type="button" class="borrar" data-del="${n.id}" aria-label="Eliminar nota de ${escapeHtml(n.cliente || "")}">${xIcon}</button></div>`;
       return { saldoH, estadoBtn, hint, acc, liq, masBtn };
     }
@@ -1583,6 +1584,7 @@
       reabId = id;
       const n = (window.__allNotas || []).find(x => String(x.id) === String(id));
       $("reabClient").textContent = n ? `${n.cliente || n.originalName || ""} · total ${money(n.total)} · liquidada` : "";
+      $("reabPay").style.display = n && n.tipo && n.tipo !== "pedido" ? "none" : "";
       reabRazon.value = ""; reabErr.textContent = "";
       overlayReab.classList.add("show");
       reabRazon.focus();

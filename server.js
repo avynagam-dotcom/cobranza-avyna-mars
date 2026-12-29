@@ -326,6 +326,9 @@ function computeCredito(nota, now = new Date()) {
     saldoFavor = Math.max(pagado - total, 0);
   }
 
+  // El total impreso de un regalo no es deuda del cliente.
+  if (nota.tipo && nota.tipo !== "pedido") saldo = 0;
+
   let statusCredito = "PRE_ENTREGA";
 
   if (!deliveredAt && nota.tipo && nota.tipo !== "pedido") {
@@ -383,24 +386,6 @@ function resolverNotaOrigen(notaOrigenIdRaw, notas) {
     return { error: "notaOrigenId inválido: debe referenciar una nota de tipo pedido existente" };
   }
   return { notaOrigenId };
-}
-
-// ----- Liberación automática de bonificaciones/reposiciones al liquidar su pedido de origen
-function liberarBonificacionesAsociadas(notas, notaOrigenId, now = new Date()) {
-  const origen = notas.find((x) => x.id === notaOrigenId);
-  if (!origen) return [];
-  const { saldo } = computeCredito(origen, now);
-  if (saldo !== 0) return [];
-
-  const liberadas = [];
-  for (const n of notas) {
-    if (n.notaOrigenId === notaOrigenId && n.tipo !== "pedido" && !n.deliveredAt && !n.deletedAt) {
-      n.deliveredAt = iso(now);
-      n.dueAt = null; // bonif/repo no tienen ventana de crédito de 15 días — se liquidan al entregarse
-      liberadas.push(n);
-    }
-  }
-  return liberadas;
 }
 
 // I5: Rate limiting en uploads (sin dependencias externas)
@@ -553,9 +538,6 @@ app.post("/api/upload", upload.single("pdf"), async (req, res) => {
     };
 
     notas.push(nota);
-    // Si el pedido de origen ya está en saldo 0 (ej. bonificación subida a posteriori de liquidar),
-    // liberarla de inmediato en vez de esperar al siguiente pago.
-    if (notaOrigenId) liberarBonificacionesAsociadas(notas, notaOrigenId);
     saveDB(notas);
 
     return res.json({ ok: true, nota: { ...nota, ...computeCredito(nota) } });
@@ -565,7 +547,7 @@ app.post("/api/upload", upload.single("pdf"), async (req, res) => {
   }
 });
 
-// ----- API: marcar ENTREGADO (inicio crédito)
+// ----- API: marcar ENTREGADO (inicio de crédito solo para pedidos)
 app.post("/api/entregar", (req, res) => {
   try {
     const { id } = req.body || {};
@@ -613,6 +595,9 @@ app.post("/api/pago", (req, res) => {
     if (idx === -1) return res.status(404).json({ ok: false, message: "Nota no encontrada" });
 
     const n = notas[idx];
+    if (n.tipo && n.tipo !== "pedido") {
+      return res.status(400).json({ ok: false, message: "Una bonificación o reposición no requiere pago del cliente." });
+    }
 
     // Reabrir una nota liquidada exige justificación (portado del tablero de Netie, 3-dic-2026).
     const justificacion = String((req.body || {}).justificacion || "").trim();
@@ -664,7 +649,6 @@ app.post("/api/pago", (req, res) => {
     }
 
     notas[idx] = n;
-    liberarBonificacionesAsociadas(notas, n.id);
     saveDB(notas);
     if (reabre) {
       // Bitácora de negocio de reaperturas, solo si el pago ya quedó guardado
@@ -704,7 +688,6 @@ app.post("/api/notas/:id/vincular-origen", (req, res) => {
 
     n.notaOrigenId = origenResult.notaOrigenId;
     notas[idx] = n;
-    liberarBonificacionesAsociadas(notas, n.notaOrigenId);
     saveDB(notas);
 
     const actualizada = notas.find((x) => x.id === n.id);
@@ -748,7 +731,6 @@ app.post("/api/notas/:id/corregir-tipo", (req, res) => {
     n.dueAt = null;
 
     notas[idx] = n;
-    if (n.notaOrigenId) liberarBonificacionesAsociadas(notas, n.notaOrigenId);
     saveDB(notas);
 
     const actualizada = notas.find((x) => x.id === n.id);
