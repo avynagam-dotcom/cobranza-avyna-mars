@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/incentivo.css">
 <title>Avyna · Bono semanal</title>
-<script defer src="/incentivo.js"></script>
+<script defer src="/incentivo.js?v=2"></script>
 </head>
 <body>
 <header><a href="/" aria-label="Volver a cobranza"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 5-7 7 7 7"/></svg>Cobranza</a><strong>AVYNA</strong><button id="recargar" aria-label="Actualizar avance"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg></button></header>
@@ -30,7 +30,7 @@
     <section class="panel"><h2>Cobranza de los últimos 28 días</h2><div id="cobro"></div></section>
   </div>
   <div id="privado" hidden>
-    <section class="panel"><h2>Money Coach</h2><p id="cuadre"></p><div id="kpis"></div><small id="corte"></small></section>
+    <section class="panel"><h2>Revisión de cobranza</h2><p id="cuadre"></p><div id="kpis"></div><small id="corte"></small></section>
     <div class="columnas">
       <section class="panel"><h2>Avisos en este teléfono</h2><p id="avisoPush">Recibe el aviso cuando haya un bono disponible para autorizar.</p><button class="primario" id="push">Activar avisos</button><p id="respuesta" role="status"></p></section>
       <section class="panel"><h2>Reglas de autorización</h2><div id="config"></div></section>
@@ -42,14 +42,15 @@
 </main>
 <dialog id="ayuda" aria-labelledby="guia"><form method="dialog"><button class="cerrar" aria-label="Cerrar">×</button></form>
 <h2 id="guia">¿Cómo funciona mi bono?</h2>
-<h3>Vende por encima de tu base</h3>
-<p>De lunes a domingo cuentan tus pedidos entregados. Tu base es el importe más alto entre $26,500 y tu venta de la misma semana del año anterior. Al igualarla, el bono es $0. Los regalos y las reposiciones quedan fuera de la venta.</p>
-<h3>Cobra tus pedidos</h3>
-<p>Los abonos se aplican a la semana de cada entrega. Si una clienta paga después, actualizamos el bono de esa semana. El lunes empiezas con tu propia meta, sin arrastrar faltantes.</p>
-<h3>Recibe el 20% de la utilidad adicional</h3>
-<p>Por cada $1,000 de utilidad neta extra confirmada, tu bono suma $200. Si son $5,000, suma $1,000. La comisión se calcula de forma continua. Los importes de venta son estimaciones hasta el cierre de costos y cobranza.</p>
-<h3>Consulta el avance</h3>
-<p>Al cierre, se revisa qué porcentaje del dinero que venció en los últimos 28 días ya se cobró. Cuando se cumpla la meta de cobranza y Money Coach confirme los fondos, Netie revisa y autoriza el pago.</p>
+<h3>¿Cuánto tengo que vender?</h3>
+<p>Cada semana, tu meta es superar lo que vendiste esa misma semana del año pasado o $26,500, lo que sea mayor.</p>
+<p>Por cada $1,000 de ganancia neta que generen tus ventas por encima de esa meta, recibes $200 de bono cuando se confirme la cobranza.</p>
+<h3>¿Cuánto tengo que cobrar?</h3>
+<p>Tu meta de cobro se calcula sobre las notas que vencieron en los últimos 28 días. Si vencieron $10,000 y tu meta es del 85%, necesitas cobrar $8,500.</p>
+<p>Cada abono cuenta para la semana en que entregaste el pedido. Si lo entregaste la semana pasada y hoy te pagan una parte, actualizamos el bono de esa semana.</p>
+<h3>¿Dónde veo mi avance?</h3>
+<p>En Cobranza, toca <strong>Mi bono</strong>. Arriba verás cuánto te falta vender para el siguiente bono. En <strong>Cobranza de los últimos 28 días</strong> verás cuánto te falta cobrar.</p>
+<p>Para revisar un bono anterior, baja a <strong>Historial semanal</strong> y toca la semana que quieras consultar.</p>
 <form method="dialog"><button class="primario">Entendido</button></form></dialog>
 <dialog id="confirma" aria-labelledby="pregunta"><form id="accionForm"><h2 id="pregunta"></h2><p id="detalle"></p><label id="campo"><span id="etiqueta"></span><input id="valor" autocomplete="off"></label><p class="error" id="error" role="alert"></p><div class="botones"><button type="button" id="volver">Volver</button><button id="aceptar" class="primario">Confirmar</button></div></form></dialog>
 </body>

@@ -95,7 +95,7 @@ function pintar(d){
   const w=d.filas.at(-1);
 
   if(!w){
-    put('aviso','Inicio el lunes 18 de enero de 2027. Esperando la primera lectura de Money Coach.');
+    put('aviso','Inicio el lunes 18 de enero de 2027. Estamos actualizando tus ventas y cobros.');
     document.querySelectorAll('.hero,.columnas,#historial').forEach(n=>n.hidden=true);return;
   }
   document.querySelectorAll('.hero,.columnas,#historial').forEach(n=>n.hidden=false);
@@ -104,8 +104,7 @@ function pintar(d){
   put('fase',previo?'Inicio del plan':w.cerrada?'Cerrada':w.extra?'Base superada':'En curso');
   put('cifra',mx(previo?w.base:w.venta));put('unidad',previo?'de base semanal':'en ventas entregadas');
   put('accion',previo?'El bono empieza al superar '+mx(w.base)+'. La primera meta estimada es '+mx(w.objetivo)+' en ventas para sumar '+mx(w.escalon)+' de bono.':w.cerrada?'Consulta abajo el cierre de esta semana.':
-    !w.extra?'Faltan '+mx(w.base-w.venta+100)+' para superar la base por $1.':
-    w.faltan===null?'Revisa el costo de las entregas.':'Faltan '+mx(w.faltan)+' en ventas para estimar '+mx(w.escalon)+' de bono.');
+    w.faltan===null?'Estamos revisando tu siguiente meta.':'Te faltan '+mx(w.faltan)+' en ventas para un bono estimado de '+mx(w.escalon)+'.');
   $('barra').value=100*w.venta/Math.max(w.objetivo||w.base,w.venta);
   put('inicio',mx(w.venta)+' entregados');put('meta',w.objetivo?'Siguiente meta '+mx(w.objetivo):'Base '+mx(w.base));
   stats('detalles',[['Base semanal',mx(w.base)],['Crecimiento',mx(w.extra)],['Bono potencial',mx(w.posible)],['Por cobrar de esas notas',mx(w.falta)]]);
@@ -117,14 +116,14 @@ function pintar(d){
   const k=d.kpi;
   $('cobro').replaceChildren(par('Cobrado de lo vencido',k.porcentaje===null?'Sin vencimientos':k.porcentaje.toFixed(2)+'%'),
     par(d.activo?'Meta de cobro':'Meta propuesta',k.tope+'%'),par('Abonos de esas notas',mx(k.cobrado)),
-    par('Importe que venció',mx(k.debido)),el('small',!k.debido?'Esperando vencimientos.':k.brecha?'Faltan '+mx(k.brecha)+' de esas notas para alcanzar la meta.':'Meta de cobranza alcanzada.','acento'));
+    par('Importe que venció',mx(k.debido)),el('small',!k.debido?'Esperando vencimientos.':k.brecha?'Faltan '+mx(k.brecha)+' por cobrar para alcanzar tu meta.':'Meta de cobranza alcanzada.','acento'));
   if(admin){
     const c=d.coach;
     put('cuadre',d.bloqueo||'Cuadre confirmado. Se descontaron el pedido y los compromisos próximos.');
     stats('kpis',[['Para autorizar',mx(listo)],['Autorizado por pagar',mx(d.filas.reduce((v,x)=>v+x.autorizado,0))],
       ['Bono pendiente',mx(d.filas.reduce((v,x)=>v+x.pendiente,0))],['Pagado',mx(d.filas.reduce((v,x)=>v+x.previo,0))]]);
     put('corte',c?.corte?'Último corte de saldos '+hora(c.corte)+'. '+(c.vigente&&c.ok?'Disponible después de reservas y colchón '+mx(c.libre)+'.':'El siguiente cuadre actualizará la disponibilidad.'):'Esperando saldos verificados.');
-    const conf=$('config');conf.replaceChildren(el('p','Mar recibe 20% de la utilidad adicional y tú conservas 80%. El bono se revisa después del cierre semanal.'));
+    const conf=$('config');conf.replaceChildren(el('p','El bono se revisa después del cierre semanal.'));
     if(!d.activo)boton(conf,'Confirmar regla de cobranza',()=>dialogo(null,'activar',0,'Confirmar el plan semanal','Se aplicará desde el 18 de enero de 2027 a todos los cortes. El porcentaje se mide por monto sobre las notas vencidas en 28 días.','Porcentaje mínimo de cobranza',String(k.tope)));
     else conf.append(el('small','Regla confirmada · '+k.tope+'% del monto vencido en 28 días.'));
   }
