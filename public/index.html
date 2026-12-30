@@ -447,11 +447,28 @@
     .zona-pdf:hover, .zona-pdf.drag, body.arrastre .zona-pdf { border-color: var(--oro); background: rgb(240 200 91 / .10) }
     .zona-pdf:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px }
 
-    .enlace-bono{display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:44px;margin-left:auto;color:var(--oro);font-weight:700;font-size:15px;padding:0 14px;border:1px solid var(--linea-2);border-radius:24px;background:var(--panel-2)}
-    .enlace-bono:focus-visible,.enlace-bono:hover{border-color:var(--oro)}
-    @media(max-width:1250px){.cab .marca b{display:none}.cab .seg button{padding-inline:10px}}
-    @media(max-width:940px){.cab .marca svg{width:clamp(94px,31vw,155px);height:auto}.cab .enlace-bono{padding-inline:12px;font-size:14px}}
-    @media(min-width:761px) and (max-width:990px){.cab .barra,.cab .barra-cab{flex-wrap:wrap;height:auto;padding:12px 16px;border-radius:24px;gap:8px}.cab .seg{order:1;flex-basis:100%;justify-content:center}}
+    .mi-bono {
+      display:flex; align-items:center; gap:16px; margin:0 0 14px; padding:17px 22px;
+      color:var(--crema); border-radius:20px; border:1px solid #5364a4;
+      background:radial-gradient(ellipse at 0 0, #45488480, transparent 56%),
+        linear-gradient(105deg,#212956,#192855 58%,#31376a);
+      transition:border-color .2s, box-shadow .2s;
+    }
+    .mi-bono:hover,.mi-bono:focus-visible { border-color:var(--oro); box-shadow:0 4px 22px #060b2166 }
+    .mi-bono:active { background:var(--panel-2) }
+    .mi-bono .premio { flex:none; filter:drop-shadow(0 3px 6px #11163880) }
+    .mi-bono strong { display:block; font-size:22px; font-weight:750; line-height:1.15; letter-spacing:-.02em }
+    .mi-bono small { display:block; margin-top:4px; font-size:15px; line-height:1.3; color:#dce3ff }
+    .mi-bono .entrar { display:flex; align-items:center; gap:8px; margin-left:auto; padding:10px 16px;
+      background:var(--oro); color:var(--panel); border-radius:99px; font-weight:750; font-size:15px; flex:none }
+    @media(max-width:600px){
+      .mi-bono { padding:15px 14px; gap:11px; border-radius:18px }
+      .mi-bono .premio { width:42px; height:46px }
+      .mi-bono strong { font-size:20px }
+      .mi-bono small { font-size:14px }
+      .mi-bono .entrar { padding:9px }
+      .mi-bono .entrar span { display:none }
+    }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
@@ -474,7 +491,6 @@
   <header class="cab envoltura">
     <div class="barra-cab">
       <div class="marca"><svg viewBox="0 0 427.5 37.5" role="img" aria-label="Avyna"><use href="#logoAvyna" /></svg><b>Cobranza</b></div>
-      <a class="enlace-bono" href="/bonos">Mi bono</a>
       <nav class="seg" role="tablist" aria-label="Secciones">
         <button role="tab" id="tabBatch" data-vista="batch" aria-selected="true">Operación Diaria<i id="nBatch">0</i></button>
         <button role="tab" id="tabPend" data-vista="pendientes" aria-selected="false">Quién debe<i id="nPend">0</i></button>
@@ -510,6 +526,43 @@
           <p class="nota-plazos">Estos plazos son los del pago final. Un pedido puede estar en plazo y aún deber parte del primer 50% de la entrega.</p>
         </div>
       </section>
+
+      <a class="mi-bono" href="/bonos" aria-labelledby="tituloBono" aria-describedby="avanceBono">
+        <svg class="premio" width="54" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="copaOro" x1="0" y1="0" x2="1" y2="0">
+              <stop stop-color="#df942e"/><stop offset=".36" stop-color="#ffed9f"/><stop offset=".75" stop-color="#ffcb53"/><stop offset="1" stop-color="#da902c"/>
+            </linearGradient>
+          </defs>
+          <path d="M16 15H6c0 10 4 15 14 16m20-16h10c0 10-4 15-14 16" stroke="#f5c15f" stroke-width="3.5" stroke-linejoin="round"/>
+          <path fill="url(#copaOro)" d="M14 10h28v7c0 10-5 17-12 19v4q0 4 7 5v3H19v-3q7-1 7-5v-4C19 34 14 27 14 17z"/>
+          <path d="M14 10h28M18 48h20" stroke="#ffecad" stroke-width="3.5" stroke-linecap="round"/>
+          <path fill="#87521b" d="m28 15 2.2 4.6 5 .7-3.6 3.5.8 5-4.4-2.4-4.4 2.4.8-5-3.6-3.5 5-.7z"/>
+          <path fill="#fff5bc" d="m49 1 1.3 4.7L55 7l-4.7 1.3L49 13l-1.3-4.7L43 7l4.7-1.3zM7 33l1.2 3.8L12 38l-3.8 1.2L7 43l-1.2-3.8L2 38l3.8-1.2z"/>
+        </svg>
+        <span><strong id="tituloBono">Mi bono</strong><small id="avanceBono">Consulta tu meta semanal y cuánto llevas cobrado.</small></span>
+        <span class="entrar" aria-hidden="true"><span>Ver avance</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span>
+      </a>
+      <script>
+        async function mostrarMetaBono() {
+          try {
+            const res = await fetch('/api/bonos', {cache:'no-store'});
+            if (!res.ok) return;
+            const datos = await res.json();
+            const semana = datos.filas.at(-1);
+            if (!semana || semana.cerrada) return;
+            const pesos = c => (c/100).toLocaleString('es-MX', {style:'currency', currency:'MXN', minimumFractionDigits:c%100?2:0});
+            const mensaje = document.getElementById('avanceBono');
+            if (datos.hoy < datos.inicio) {
+              mensaje.textContent = 'Arrancas el 18 de enero de 2027. Tu base es '+pesos(semana.base)+'.';
+            } else if (datos.activo && Number.isSafeInteger(semana.faltan) && semana.faltan>0) {
+              mensaje.textContent = 'Te faltan '+pesos(semana.faltan)+' en ventas para un bono estimado de '+pesos(semana.escalon)+'.';
+            }
+          } catch { /* El enlace sigue disponible aunque falle la consulta. */ }
+        }
+        mostrarMetaBono();
+        window.addEventListener('pageshow', e => { if (e.persisted) mostrarMetaBono(); });
+      </script>
 
       <button type="button" class="zona-pdf" id="zonaPdf"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg><span><b>Arrastra aquí el PDF de la nota</b><small>o haz clic para elegirlo</small></span></button>
       <div class="barra">
