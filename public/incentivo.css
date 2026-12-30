@@ -65,3 +65,64 @@ input{display:block;width:100%;padding:12px;font:inherit;background:#071027;colo
   .frase,.extremos{font-size:14px;gap:6px}.fila{font-size:15px}#unidad{font-size:16px}
   #fase{padding:4px 8px;font-size:13px}#accion{line-height:1.35}
 }
+
+/* Metas de venta de Mar */
+.premios{min-width:0;margin-top:24px;align-self:start}
+.premios h2{font-size:24px;margin-bottom:14px;letter-spacing:-.035em}
+#niveles{display:grid;gap:11px}
+.premio{
+  --tinte:#ffdf86;--fondo1:#573314;--fondo2:#2d1921;--borde:#a07433;
+  position:relative;overflow:hidden;isolation:isolate;border-radius:20px;
+  border:1px solid var(--borde);color:var(--tinte);
+  background:radial-gradient(ellipse at 8% 50%,var(--fondo1),transparent 69%),var(--fondo2);
+  transition:transform .24s,border-color .2s;
+}
+.premio:nth-child(2){--tinte:#76f4dc;--fondo1:#055557;--fondo2:#082f40;--borde:#257471}
+.premio:nth-child(3){--tinte:#ffc1ee;--fondo1:#80396b;--fondo2:#371d49;--borde:#955c93}
+.premio::before,.premio::after{content:"";position:absolute;pointer-events:none;z-index:-1}
+.premio::before{width:185px;height:185px;right:-112px;top:-78px;border-radius:50%;border:1px solid currentColor;box-shadow:0 0 0 12px var(--fondo2),0 0 0 13px currentColor,0 0 0 26px var(--fondo2),0 0 0 27px currentColor;opacity:.17}
+.premio::after{inset:0;background:linear-gradient(112deg,transparent 31%,#ffffff20 46%,transparent 59%);transform:translateX(-105%)}
+.premio button{width:100%;padding:16px;display:grid;grid-template-columns:auto 1fr 30px;gap:15px;justify-items:start;color:inherit;text-align:left}
+.premio:first-child button{padding-block:21px}
+.premio button:focus-visible{outline-offset:-4px;border-radius:19px}
+.insignia{display:grid;place-items:center;width:58px;filter:drop-shadow(0 5px 5px #06091959);transition:transform .32s cubic-bezier(.2,1.8,.45,1)}
+.importe{font-size:15px;line-height:1.2;font-weight:650}
+.importe b{font-size:30px;font-weight:820;letter-spacing:-.045em;line-height:1.05}
+.premio:first-child .importe b{font-size:36px}
+.distancia{display:block;margin-top:5px;font-weight:550;color:#fff;font-size:15px;line-height:1.28}
+.expandir{display:grid;place-items:center;width:30px;height:30px;background:#ffffff14;border:1px solid #ffffff42;border-radius:50%;font:500 22px/1 system-ui;transition:transform .25s,background .25s}
+.premio button[aria-expanded=true] .expandir{transform:rotate(45deg);background:#fff2}
+.premio button[aria-expanded=true] .insignia{transform:scale(1.1) rotate(-8deg)}
+.desglose{margin:0 18px 16px;border-top:1px solid #ffffff38;padding-top:11px;color:#fff;font-size:15px}
+.progreso{margin:0 18px 16px;height:6px;background:#ffffff26;border-radius:10px;overflow:hidden}
+.progreso::before{content:"";display:block;height:100%;background:currentColor;transform:scaleX(var(--avance));transform-origin:left;border-radius:inherit}
+#nota{line-height:1.4}
+@media(max-width:440px){
+  .premio button{padding:15px 13px;gap:10px}
+  .insignia,.insignia svg{width:46px;height:46px}
+  .distancia{font-size:14px}
+  .importe b{font-size:27px}
+}
+@media(max-width:355px){
+  .premio button{gap:7px;padding:12px 10px}
+  .insignia,.insignia svg{width:36px;height:36px}
+  .importe{font-size:13px}
+}
+@media(hover:hover){
+  .premio:hover{transform:translateY(-3px);border-color:currentColor}
+  .premio:hover .insignia{transform:scale(1.09) rotate(-6deg)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .premio{animation:sube .5s cubic-bezier(.19,1,.22,1) backwards}
+  .premio:nth-child(2){animation-delay:.09s}
+  .premio:nth-child(3){animation-delay:.18s}
+  .premio:first-child::after{animation:destello 1.25s .35s}
+  .premio:has(button[aria-expanded=true])::after{animation:destello .82s}
+  .premio:active{transform:scale(.98)}
+  .desglose{animation:sube .3s ease-out}
+  .progreso::before{animation:avance .85s .2s ease-out backwards}
+  @keyframes sube{from{opacity:0;transform:translateY(13px)}}
+  @keyframes destello{to{transform:translateX(105%)}}
+  @keyframes avance{from{transform:scaleX(0)}}
+}
+@media(prefers-reduced-motion:reduce){.premio,.insignia,.expandir{transition:none}}

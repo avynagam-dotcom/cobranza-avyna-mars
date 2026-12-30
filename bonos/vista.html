@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/auth/bonos/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/incentivo.css">
+<link rel="stylesheet" href="/incentivo.css?v=3">
 <title>Avyna · Bono semanal</title>
-<script defer src="/incentivo.js?v=2"></script>
+<script defer src="/incentivo.js?v=3"></script>
 </head>
 <body>
 <header><a href="/" aria-label="Volver a cobranza"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 5-7 7 7 7"/></svg>Cobranza</a><strong>AVYNA</strong><button id="recargar" aria-label="Actualizar avance"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg></button></header>
@@ -26,7 +26,11 @@
     <div id="detalles"></div>
   </div>
   <div class="columnas">
-    <section class="panel"><h2 id="tramos">Próximos bonos</h2><div id="niveles"></div><small id="nota"></small></section>
+    <section class="premios" aria-labelledby="tramos">
+      <h2 id="tramos">Próximos bonos</h2>
+      <div id="niveles"></div>
+      <small id="nota"></small>
+    </section>
     <section class="panel"><h2>Cobranza de los últimos 28 días</h2><div id="cobro"></div></section>
   </div>
   <div id="privado" hidden>

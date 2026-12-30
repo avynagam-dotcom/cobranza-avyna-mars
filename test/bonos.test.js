@@ -60,3 +60,13 @@ test('Sesiones, firma, aislamiento, autorización y folio único',async t=>{
   await post('pagado',100000).expect(409);
  }
 });
+
+test('La tarjeta y los próximos bonos usan las mismas metas sin cambiar la comisión',()=>{
+  for(const [extra,metas] of [[0,[350,600,1100]],[4375,[600,1100,1250]],[7500,[1100,1250,1500]],[13750,[1250,1500,1750]]]){
+    const total=60485+extra;
+    const semana=calcula([antes,nota('2027-01-18',total,total)],ahora).lista[0];
+    assert.deepEqual(semana.metas.map(([importe])=>importe/100),metas);
+    assert.deepEqual(semana.metas[0],[semana.escalon,semana.objetivo]);
+    assert.equal(semana.posible,extra*8);
+  }
+});

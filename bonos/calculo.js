@@ -56,12 +56,17 @@ function calcula(notas, ahora=new Date(), bases={}) {
     const margen=w.venta?Math.max(0,.4-(w.banco+w.regalos)/w.venta):.389;
     const estimado=Math.round(extra*margen);
     const falta=Math.max(0,w.venta-w.dinero);
-    const pasos=[100,250,500,750,1000,1250].map(x=>x*100);
     const posible=Math.floor(estimado/5);
-    const escalon=pasos.find(m=>m>posible)|| (Math.floor(posible/25000)+1)*25000;
+    // Metas visibles en centavos. El bono se calcula continuamente, incluso entre metas.
+    const pasos=[35000,60000,110000].filter(b=>b>posible);
+    while(pasos.length<3){
+      const anterior=pasos.at(-1)??posible;
+      pasos.push((Math.floor(anterior/25000)+1)*25000);
+    }
+    const escalon=pasos[0];
     const objetivo=margen>0?base+Math.ceil(escalon*5/margen):null;
     lista.push({id,fin:mover(id,6),homologa,anterior,base,huella:huella(origen.get(id)||[]),...w,extra,estimado,falta,
-      metas:[escalon,escalon+25000,escalon+50000].map(b=>[b,margen>0?base+Math.ceil(b*5/margen):null]),posible,escalon,objetivo,faltan:objetivo==null?null:Math.max(0,objetivo-w.venta),
+      metas:pasos.map(b=>[b,margen>0?base+Math.ceil(b*5/margen):null]),posible,escalon,objetivo,faltan:objetivo==null?null:Math.max(0,objetivo-w.venta),
       cerrada:hoy>mover(id,6),cambio:base!==Math.max(2650000,anterior),
       cubierto:Math.max(0,estimado-falta)});
   }

@@ -84,6 +84,53 @@ function historial(filas,admin){
     hist.append(box);
   }
 }
+function pintarBonos(w,previo){
+  const raiz=$('niveles');
+  const clave=JSON.stringify([w.id,w.metas,w.venta,previo]);
+  if(raiz.dataset.corte===clave)return;
+  raiz.dataset.corte=clave;
+  const abierto=raiz.querySelector('[aria-expanded=true]')?.id;
+  raiz.replaceChildren();
+  const iconos=[
+    '<path d="M14 5h12l10 19-10 5zM46 5H34L24 24l10 5z" fill="currentColor"/><circle cx="30" cy="35" r="19"/><circle cx="30" cy="35" r="15" fill="none" stroke="currentColor" stroke-width="2"/><path d="m30 23 3.4 7 7.6 1.2-5.5 5.4 1.3 7.6-6.8-3.6-6.8 3.6 1.3-7.6-5.5-5.4 7.6-1.2z" fill="currentColor"/>',
+    '<path d="M19 14H6q0 17 17 18m18-18h13q0 17-17 18" fill="none" stroke="currentColor" stroke-width="4"/><path d="M14 8h32v8c0 12-6 21-13 22v4q0 4 9 6v5H18v-5q9-2 9-6v-4c-7-1-13-10-13-22z"/><path d="M13 8h34M17 52h26" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M21 15q0 9 4 13" fill="none" stroke="#fff" opacity=".8" stroke-linecap="round" stroke-width="3"/>',
+    '<path d="M5 18l13 9L30 8l12 19 13-9-7 26H12zM12 48h36v5H12z"/><g fill="currentColor"><circle cx="5" cy="16" r="4"/><circle cx="30" cy="7" r="4"/><circle cx="55" cy="16" r="4"/><path d="m30 23 6 8-6 8-6-8z"/></g>'
+  ];
+  w.metas.forEach(([bono,meta],i)=>{
+    const tarjeta=el('div',null,'premio');
+    const btn=el('button'),id='objetivo-'+bono;
+    btn.type='button';btn.id=id;
+    const arte=el('span',null,'insignia');
+    arte.setAttribute('aria-hidden','true');
+    arte.innerHTML=`<svg viewBox="0 0 60 60" width="54" height="54"><defs><linearGradient id="brillo${i}" x2="1" y2=".45"><stop stop-color="currentColor"/><stop offset=".43" stop-color="#fff" stop-opacity=".96"/><stop offset=".7" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".45"/></linearGradient></defs><g fill="url(#brillo${i})">${iconos[i]}</g></svg>`;
+    const texto=el('span',null,'importe');
+    texto.append(el('b',mx(bono)),el('span',' de bono'));
+    const falta=meta==null?null:Math.max(0,meta-w.venta);
+    const avance=meta==null?'Meta en revisión':previo?mx(meta)+' en ventas':'Te faltan '+mx(falta)+' en ventas';
+    texto.append(el('span',avance,'distancia'));
+    const mas=el('span','+','expandir');mas.setAttribute('aria-hidden','true');
+    btn.append(arte,texto,mas);
+    const info=el('div',null,'desglose');
+    info.id='detalle-'+bono;
+    info.append(el('p',previo?'Tu base semanal es '+mx(w.base)+'.': 'Ya entregaste '+mx(w.venta)+' esta semana.'));
+    if(meta!==null)info.append(el('p',previo?'Necesitas vender '+mx(meta-w.base)+' más que tu base.':'Tu meta de venta es '+mx(meta)+'.'));
+    btn.setAttribute('aria-controls',info.id);
+    function expandir(abierta){
+      btn.setAttribute('aria-expanded',String(abierta));
+      info.hidden=!abierta;
+    }
+    expandir(abierto===id);
+    btn.onclick=()=>expandir(info.hidden);
+    tarjeta.append(btn,info);
+    if(meta!==null&&!previo){
+      const linea=el('div',null,'progreso');
+      linea.setAttribute('aria-hidden','true');
+      linea.style.setProperty('--avance',Math.min(1,w.venta/meta));
+      tarjeta.append(linea);
+    }
+    raiz.append(tarjeta);
+  });
+}
 function pintar(d){
   datos=d; const admin=d.privado;
   const previo=d.hoy<d.inicio;
@@ -108,11 +155,8 @@ function pintar(d){
   $('barra').value=100*w.venta/Math.max(w.objetivo||w.base,w.venta);
   put('inicio',mx(w.venta)+' entregados');put('meta',w.objetivo?'Siguiente meta '+mx(w.objetivo):'Base '+mx(w.base));
   stats('detalles',[['Base semanal',mx(w.base)],['Crecimiento',mx(w.extra)],['Bono potencial',mx(w.posible)],['Por cobrar de esas notas',mx(w.falta)]]);
-  const levels=$('niveles');levels.replaceChildren();
-  for(const [b,goal] of w.metas){
-    levels.append(par(mx(b)+' de bono',goal==null?'En revisión':mx(goal)+' en venta'));
-  }
-  put('nota','Referencia del '+fecha(w.homologa)+' de '+w.homologa.slice(0,4)+'. Las metas estiman el margen y se ajustan al confirmar costos.');
+  pintarBonos(w,previo);
+  put('nota','Las ventas son estimadas. El bono se confirma al revisar los costos y la cobranza.');
   const k=d.kpi;
   $('cobro').replaceChildren(par('Cobrado de lo vencido',k.porcentaje===null?'Sin vencimientos':k.porcentaje.toFixed(2)+'%'),
     par(d.activo?'Meta de cobro':'Meta propuesta',k.tope+'%'),par('Abonos de esas notas',mx(k.cobrado)),
