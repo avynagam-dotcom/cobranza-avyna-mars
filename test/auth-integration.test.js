@@ -15,6 +15,7 @@ test("server.js con login encendido: nada se lee ni se escribe sin sesión", asy
 
   for (const [method, url] of [
     ["get", "/api/notas"],
+    ["get", "/api/historial/cualquiera"],
     ["get", "/api/kpis"],
     ["get", "/api/notas/eliminadas"],
     ["get", "/api/faltantes"],

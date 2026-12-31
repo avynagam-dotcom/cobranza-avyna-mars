@@ -291,6 +291,23 @@
     .nota .pagar { height: 44px; padding-inline: 10px; }
     .nota .borrar { flex: none; width: 44px; height: 44px; }
 
+    /* Historial de abonos: el importe es un control de solo lectura. */
+    .abonos { border: 0; background: none; color: var(--azul); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; font-weight: 600; min-height: 44px; padding: 3px 2px; line-height: 1.2; white-space: nowrap; }
+    .abonos:hover, .abonos:focus-visible { color: var(--crema); }
+    .nota.cobrar-parcial { display: grid; padding: 0; gap: 0; }
+    .nota.cobrar-parcial .cobrar-card { border: 0; }
+    .nota.cobrar-parcial > .abonos { justify-self: start; margin: 0 12px; }
+    .historial-resumen { margin: 16px 0 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; color: var(--texto-2); }
+    .historial-resumen b { color: var(--crema); }
+    .historial-lista { list-style: none; margin: 12px 0 0; }
+    .historial-lista li { padding: 12px 0; border-top: 1px solid var(--linea-2); display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 12px; }
+    .historial-lista strong { color: var(--crema); font-size: 17px; }
+    .historial-lista small { font-size: 14px; color: var(--texto-3); grid-column: 1 / -1; }
+    .historial-lista time { color: var(--texto-2); font-size: 14px; }
+    .historial-ajuste strong { color: var(--rojo); }
+    #historialCliente { overflow-wrap: anywhere; }
+    #historialEstado:empty { display: none; }
+
     /* Hojas y modales */
     .overlay { position: fixed; inset: 0; background: rgb(3 7 18 / .72); display: none; z-index: 50; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
     .overlay.show { display: flex; animation: ent .2s var(--ease); }
@@ -741,6 +758,17 @@
     </div>
   </div>
 
+  <div id="overlayHistorial" class="overlay" role="dialog" aria-modal="true" aria-labelledby="historialT" aria-describedby="historialCliente">
+    <div class="modal">
+      <h3 id="historialT">Historial de abonos</h3>
+      <p class="muted" id="historialCliente"></p>
+      <div id="historialResumen" class="historial-resumen"></div>
+      <p id="historialEstado" class="muted" role="status" aria-live="polite"></p>
+      <ol id="historialLista" class="historial-lista" aria-label="Movimientos registrados"></ol>
+      <div class="row"><button id="cerrarHistorial" type="button" class="btn2">Cerrar</button></div>
+    </div>
+  </div>
+
   <!-- Modal: Reabrir nota liquidada -->
   <div id="overlayReab" class="overlay" role="dialog" aria-modal="true" aria-labelledby="reabT">
     <div class="modal">
@@ -1132,6 +1160,15 @@
       if (!thead.dataset.orig) thead.dataset.orig = thead.innerHTML;
       const compacta = opts?.deben || opts?.cobrar;
       const cobrar = !!opts?.cobrar;
+      const botonAbonos = (n, prefijo = "") => readonly
+        ? `${prefijo}${money(n.pagado || 0, true)}`
+        : `<button type="button" class="abonos" data-historial="${escapeHtml(n.id)}" aria-label="Ver historial de abonos de ${escapeHtml(n.cliente || n.originalName || "")}: ${money(n.pagado || 0, true)}">${prefijo}${money(n.pagado || 0, true)}</button>`;
+      const tieneAbonos = n => Number(n.pagado) > 0;
+      // El importe se muestra aparte como botón. Conservamos el texto de
+      // prioridad original sin duplicar el importe dentro del botón de cobro.
+      const motivo = n => tieneAbonos(n)
+        ? String(n.motivoCobro || "").replace(/^Abonó .+? · /, "")
+        : n.motivoCobro;
       thead.innerHTML = compacta
         ? `<tr><th style="width:44%">Cliente</th><th class="der">${cobrar ? "Por cobrar" : "Saldo vencido"}</th><th>${cobrar ? "Motivo" : "Días vencido"}</th><th class="der"><span class="sr">Acción</span></th></tr>`
         : thead.dataset.orig;
@@ -1146,16 +1183,17 @@
         const nom = n => n.cliente || n.originalName || n.filename || "—";
         tbody.innerHTML = list.map(n => `<tr${cobrar ? ` class="cobrar-fila" data-pay="${escapeHtml(n.id)}"` : ""}><td><div class="quien" style="align-items:center"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(nom(n)))}</span><div class="cli">${escapeHtml(nom(n))}</div></div></td>
             <td class="der"><span class="cifra">${money(cobrar ? n.cobrarHoy : n.saldo, cobrar)}</span></td>
-            <td><span class="vence ${cobrar ? "cobro-hoy" : "mal"}" style="margin:0">${cobrar ? n.motivoCobro : venc(diasVencido(n))}</span></td>
+            <td><span class="vence ${cobrar ? "cobro-hoy" : "mal"}" style="margin:0">${cobrar ? motivo(n) : venc(diasVencido(n))}</span>${tieneAbonos(n) ? `<div>${botonAbonos(n, "Abonó ")}</div>` : ""}</td>
             <td class="der"><div class="acc"><button type="button" class="pagar" data-pay="${n.id}">Registrar pago</button></div></td></tr>`).join("");
         tarjetas.innerHTML = list.map(n => {
           if (cobrar) {
-            return `<button type="button" class="nota deb cobrar-card" data-pay="${escapeHtml(n.id)}">
-              <span class="deb-txt"><b>${escapeHtml(nom(n))}</b><small class="cobro-hoy">${n.motivoCobro}</small></span>
+            const tarjeta = `<button type="button" class="nota deb cobrar-card" data-pay="${escapeHtml(n.id)}">
+              <span class="deb-txt"><b>${escapeHtml(nom(n))}</b><small class="cobro-hoy">${motivo(n)}</small></span>
               <span class="deb-der"><span class="cifra">${money(n.cobrarHoy, true)}</span><span class="pagar">Registrar pago</span></span></button>`;
+            return tieneAbonos(n) ? `<article class="nota cobrar-parcial">${tarjeta}${botonAbonos(n, "Abonó ")}</article>` : tarjeta;
           }
           return `<article class="nota deb">
-            <div class="deb-txt"><b>${escapeHtml(nom(n))}</b><small class="${cobrar ? "cobro-hoy" : ""}">${cobrar ? n.motivoCobro : venc(diasVencido(n))}</small></div>
+            <div class="deb-txt"><b>${escapeHtml(nom(n))}</b><small class="${cobrar ? "cobro-hoy" : ""}">${cobrar ? motivo(n) : venc(diasVencido(n))}</small>${tieneAbonos(n) ? botonAbonos(n, "Abonó ") : ""}</div>
             <div class="deb-der"><span class="cifra">${money(cobrar ? n.cobrarHoy : n.saldo, cobrar)}</span><button type="button" class="pagar" data-pay="${n.id}">Cobrar</button></div></article>`;
         }).join("");
         return;
@@ -1176,7 +1214,7 @@
         const c = celdas(n, readonly);
         return `<tr>
           <td><div class="quien"><span class="ini" aria-hidden="true">${escapeHtml(iniciales(n.cliente || n.originalName || n.filename))}</span><div><div class="cli">${nombre(n)}</div><div class="folio">${sub(n)}</div></div></div></td>
-          <td class="der">${money(n.total)}</td><td class="der">${money(n.pagado || 0)}</td><td class="der">${c.saldoH}</td>
+          <td class="der">${money(n.total)}</td><td class="der">${botonAbonos(n)}</td><td class="der">${c.saldoH}</td>
           <td>${c.estadoBtn}${c.hint}</td><td class="der">${c.acc}</td></tr>`;
       }).join("");
 
@@ -1185,10 +1223,10 @@
         const cliente = nombre(n);
         const nota = sub(n);
         if (c.liq && !readonly) return `<article class="nota liq">
-          <div class="quien"><div class="cli">${cliente}</div><div class="folio"><span class="estado-liquidado">Liquidado</span> · ${money(n.total)} · ${nota}</div></div>${c.masBtn}</article>`;
+          <div class="quien"><div class="cli">${cliente}</div><div class="folio"><span class="estado-liquidado">Liquidado</span> · ${money(n.total)} · ${nota}</div>${botonAbonos(n, "Pagado ")}</div>${c.masBtn}</article>`;
         return `<article class="nota">
           <div class="fila"><div class="quien"><div><div class="cli">${cliente}</div><div class="folio">${nota} · Total ${money(n.total)}</div></div></div>
-          <div class="monto">${n.saldoFavor > 0 ? "" : '<span class="de">Saldo </span>'}${c.saldoH}<div class="de">Pagado ${money(n.pagado || 0)}</div></div></div>
+          <div class="monto">${n.saldoFavor > 0 ? "" : '<span class="de">Saldo </span>'}${c.saldoH}<div class="de">${botonAbonos(n, "Pagado ")}</div></div></div>
           <div class="acciones-nota"><div>${c.estadoBtn}${n.dueAt ? c.hint : ""}</div>${c.acc}</div></article>`;
       }).join("");
     }
@@ -1197,6 +1235,8 @@
     document.addEventListener("click", (e) => {
       const v = e.target.closest("[data-vista]");
       if (v) { setView(v.getAttribute("data-vista")); return; }
+      const hist = e.target.closest("[data-historial]");
+      if (hist) { e.stopPropagation(); abrirHistorial(hist.getAttribute("data-historial"), hist); return; }
       const pay = e.target.closest("[data-pay]");
       if (pay) { openPay(pay.getAttribute("data-pay")); return; }
       const ent = e.target.closest("[data-ent]");
@@ -1635,7 +1675,105 @@
     $("cancelUp").addEventListener("click", closeUp);
     $("overlayUp").addEventListener("click", (e) => { if (e.target === $("overlayUp")) closeUp(); });
     $("overlayMas").addEventListener("click", (e) => { if (e.target === $("overlayMas")) closeAll(); });
-    addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+    addEventListener("keydown", (e) => {
+      if ($("overlayHistorial").classList.contains("show")) {
+        if (e.key === "Escape") { e.preventDefault(); cerrarHistorial(); }
+        if (e.key === "Tab") { e.preventDefault(); $("cerrarHistorial").focus(); }
+        return;
+      }
+      if (e.key === "Escape") closeAll();
+    });
+
+    // Modal de consulta. Nunca llama a una ruta de escritura.
+    let histSerial = 0, histOrigen = null;
+    const histFechaMX = new Intl.DateTimeFormat("es-MX", {
+      timeZone: "America/Mexico_City", day: "2-digit", month: "2-digit", year: "numeric"
+    });
+    function fechaAbono(fecha) {
+      if (typeof fecha !== "string" || !fecha) return "Fecha no registrada";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+        const d = new Date(fecha + "T12:00:00Z");
+        return Number.isFinite(d.getTime()) ? histFechaMX.format(d) : "Fecha no registrada";
+      }
+      const d = new Date(fecha);
+      return Number.isFinite(d.getTime()) ? histFechaMX.format(d) : "Fecha no registrada";
+    }
+    function montoAbono(monto) {
+      if (monto == null || !Number.isFinite(Number(monto))) return "—";
+      return Number(monto).toLocaleString("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function metodoAbono(p) {
+      const metodo = String(p.metodo || "").trim().toLowerCase();
+      if (metodo === "transferencia") return "Transferencia";
+      if (metodo === "tarjeta") return "Tarjeta";
+      if (metodo === "efectivo") return "Efectivo";
+      return "No registrado";
+    }
+    function cerrarHistorial() {
+      histSerial++;
+      $("overlayHistorial").classList.remove("show");
+      if (histOrigen?.isConnected) histOrigen.focus();
+      else if (histOrigen) {
+        const id = histOrigen.getAttribute("data-historial");
+        const reemplazo = Array.from(document.querySelectorAll("[data-historial]"))
+          .find(b => b.getAttribute("data-historial") === id && b.getClientRects().length);
+        reemplazo?.focus();
+      }
+      histOrigen = null;
+    }
+    async function abrirHistorial(id, origen) {
+      closeAll();
+      const serial = ++histSerial;
+      histOrigen = origen;
+      $("historialCliente").textContent = "";
+      $("historialResumen").replaceChildren();
+      $("historialLista").replaceChildren();
+      $("historialEstado").textContent = "Cargando historial…";
+      $("overlayHistorial").classList.add("show");
+      $("cerrarHistorial").focus();
+      try {
+        const r = await fetch(`/api/historial/${encodeURIComponent(id)}`, { cache: "no-store" });
+        const info = await r.json();
+        if (serial !== histSerial || !$("overlayHistorial").classList.contains("show")) return;
+        if (!r.ok || !info.ok || !Array.isArray(info.pagos)) throw new Error("Historial");
+        $("historialCliente").textContent = [info.cliente, info.originalName].filter(Boolean).join(" · ");
+        const resumen = $("historialResumen");
+        for (const [etiqueta, monto] of [["Total", info.total], ["Abonado", info.pagado], [Number(info.saldoFavor) > 0 ? "A favor" : "Saldo", Number(info.saldoFavor) > 0 ? info.saldoFavor : info.saldo]]) {
+          const item = document.createElement("span");
+          item.textContent = etiqueta + " ";
+          const cifra = document.createElement("b");
+          cifra.textContent = montoAbono(monto);
+          item.append(cifra);
+          resumen.append(item);
+        }
+        let suma = 0, cantidad = 0;
+        for (const p of info.pagos) {
+          if (!p || p.monto == null || !Number.isFinite(Number(p.monto))) continue;
+          const monto = Number(p.monto);
+          suma += Math.round(monto * 100);
+          if (monto > 0) cantidad++;
+          const li = document.createElement("li");
+          if (monto < 0) li.className = "historial-ajuste";
+          const cifra = document.createElement("strong");
+          cifra.textContent = montoAbono(monto);
+          const fecha = document.createElement("time");
+          fecha.textContent = fechaAbono(p.fecha);
+          const metodo = document.createElement("small");
+          metodo.textContent = (monto < 0 ? "Ajuste / reverso · " : "") + metodoAbono(p);
+          li.append(cifra, fecha, metodo);
+          $("historialLista").append(li);
+        }
+        const faltante = Math.round(Number(info.pagado || 0) * 100) - suma;
+        const mensaje = cantidad ? `${cantidad} abono${cantidad === 1 ? "" : "s"} registrado${cantidad === 1 ? "" : "s"}.` : "Sin abonos individuales registrados.";
+        $("historialEstado").textContent = mensaje + (faltante ? ` Sin desglose: ${montoAbono(faltante / 100)} (fecha y método no registrados).` : "");
+      } catch {
+        if (serial === histSerial && $("overlayHistorial").classList.contains("show")) {
+          $("historialEstado").textContent = "No se pudo cargar el historial. Cierra e intenta de nuevo.";
+        }
+      }
+    }
+    $("cerrarHistorial").addEventListener("click", cerrarHistorial);
+    $("overlayHistorial").addEventListener("click", e => { if (e.target === $("overlayHistorial")) cerrarHistorial(); });
 
     // Reabrir una nota liquidada: primero la justificación, luego pago/ajuste o borrado
     let reabId = null, reabJust = "";

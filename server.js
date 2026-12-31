@@ -428,6 +428,22 @@ app.get("/api/notas", (req, res) => {
   res.json({ batchKey, notas: notasWithCredito });
 });
 
+// ----- API: historial de abonos por nota (solo lectura, misma sesión del tablero)
+app.get("/api/historial/:id", (req, res) => {
+  const n = loadDB().find(x => String(x.id) === String(req.params.id));
+  if (!n) return res.status(404).json({ ok: false, message: "Nota no encontrada" });
+  const credito = computeCredito(n);
+  // Las notas antiguas pueden traer solo un acumulado. No se presenta como
+  // si fuera un abono individual ni se inventa su fecha o forma de pago.
+  const pagos = Array.isArray(n.pagos) ? n.pagos.filter(p => p && !p.legacySinDesglose) : [];
+  res.set("Cache-Control", "no-store");
+  res.json({
+    ok: true, cliente: n.cliente || n.originalName, originalName: n.originalName,
+    total: n.total, pagado: n.pagado, saldo: credito.saldo, saldoFavor: credito.saldoFavor,
+    pagos
+  });
+});
+
 // ----- API: papelera (solo notas soft-deleted, con snapshot completo)
 app.get("/api/notas/eliminadas", (req, res) => {
   const notas = loadDB().filter((n) => !!n.deletedAt);
@@ -625,13 +641,16 @@ app.post("/api/pago", (req, res) => {
     // Inicializar array de pagos si no existe (retrocompatibilidad)
     if (!n.pagos) n.pagos = [];
 
-    // Si ya tenía un valor en 'pagado' pero no en 'pagos', lo movemos como pago inicial de efectivo
+    // Compatibilidad con los cálculos históricos del tablero y bonos. El
+    // acumulado migrado no documenta un pago individual: el historial lo
+    // identifica como sin desglose en vez de mostrar una fecha/método ficticios.
     if (n.pagado > 0 && n.pagos.length === 0) {
       n.pagos.push({
         monto: n.pagado,
         metodo: "efectivo",
         comision: 0,
-        fecha: n.firstPaymentAt || n.uploadedAt
+        fecha: n.firstPaymentAt || n.uploadedAt,
+        legacySinDesglose: true
       });
     }
 
